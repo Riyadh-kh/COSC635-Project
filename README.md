@@ -168,11 +168,11 @@ embedding normalization and excludes image preparation, transfer, and matching.
 The active parameter figure is a per-token estimate, not FLOPs or a count of
 distinct parameters touched across an entire image.
 
-The checked-in CSV includes existing aligned/unaligned baselines and the existing
-seed-0 warm-up evaluations. Those historical outputs remain in their original
-local folders under `results/`; no fine-tuning scores have been invented. New
-runs use the paths above. Image outputs and detailed local logs are ignored by
-Git; the summary CSV is tracked.
+The checked-in results include the pretrained baseline and seed-0 fine-tuned
+Test evaluations, their predictions and failure images, and both stages'
+training configurations and epoch logs. Everything under `results/` is tracked
+except model checkpoint files. Datasets and weights remain local and ignored by
+Git.
 
 ## Inference
 

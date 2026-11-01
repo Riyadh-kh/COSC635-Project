@@ -3,11 +3,9 @@
 venv/
 data/
 weights/
-results/*
-!results/results.csv
-!results/failure_cases/
-results/failure_cases/*
-!results/failure_cases/.gitkeep
+*.pt
+*.pth
+*.ckpt
 __pycache__/
 *.pyc
 .env
