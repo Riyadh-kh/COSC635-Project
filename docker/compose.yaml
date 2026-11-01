@@ -1,0 +1,9 @@
+services:
+  facemoe:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: facemoe-scface:latest
+    gpus: all
+    volumes:
+      - ..:/workspace

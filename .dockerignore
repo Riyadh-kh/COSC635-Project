@@ -1,0 +1,12 @@
+.git
+.vendor
+.venv
+venv
+data
+weights
+results
+__pycache__
+**/__pycache__
+*.pyc
+.env
+kaggle.json

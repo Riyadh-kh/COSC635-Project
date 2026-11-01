@@ -1,0 +1,14 @@
+.vendor/
+.venv/
+venv/
+data/
+weights/
+results/*
+!results/results.csv
+!results/failure_cases/
+results/failure_cases/*
+!results/failure_cases/.gitkeep
+__pycache__/
+*.pyc
+.env
+kaggle.json
