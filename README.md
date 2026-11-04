@@ -94,13 +94,6 @@ and rotated mugshots are excluded. Preprocessing assigns the fixed identity
 partitions; it does not randomly split images. Use `--split world`, `--split dev`,
 or `--split test` to prepare one partition.
 
-For the direct-resize ablation:
-
-```powershell
-python preprocess.py --unaligned --output data/unaligned
-python evaluate.py --data data/unaligned --experiment unaligned --split test
-```
-
 ## Train
 
 ```powershell
