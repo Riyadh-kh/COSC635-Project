@@ -9,8 +9,8 @@
   "cosface_margin": 0.4,
   "stage": "warmup",
   "seed": 0,
-  "data": "data/aligned",
-  "checkpoint": "weights/model.pt",
+  "data": "data\\aligned",
+  "checkpoint": "weights\\model.pt",
   "class_to_idx": {
     "001": 0,
     "002": 1,

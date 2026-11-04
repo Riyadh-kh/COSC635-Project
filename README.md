@@ -22,6 +22,9 @@ partial fine-tuning, gallery/probe evaluation, and inference.
 ├── data/                   # Local dataset; ignored by Git
 ├── weights/                # Local checkpoints; ignored by Git
 ├── results/
+│   ├── figures_generation/
+│   │   └── preprocess_generate_figure.py # Table figure with real examples
+│   ├── preprocess/         # Preprocessing figure and PowerPoint slide
 │   ├── results.csv         # Individual seeds and mean/std
 │   └── failure_cases/      # Probe | correct gallery | predicted gallery
 └── docker/                 # Optional Docker setup
@@ -56,7 +59,9 @@ python preprocess.py --download data
 python preprocess.py
 ```
 
-Skip downloads when the files already exist. Download links:
+Skip downloads when the files already exist. Interrupted downloads automatically
+retry and resume; if all retries fail, run the same command again. Partial files
+are kept with a `.part` suffix until the download completes. Download links:
 
 - [TinyFace pretrained checkpoint](https://huggingface.co/kartiknarayan/FaceMoE/resolve/17296be68de1cba76da667cb3a158494c780edb8/swin4m_exp_3_k_2_tinyface_full/model.pt): save as `weights/model.pt` (about 1.86 GB).
 - [SCface dataset, version 1](https://www.kaggle.com/api/v1/datasets/download/yazkarajih/scface?datasetVersionNumber=1): extract under `data/` (about 1.55 GB).
@@ -76,6 +81,23 @@ weights/model.pt
 mugshots. The nose and mouth-center annotations are unused. Prepared images are
 lossless PNGs in `data/aligned/<split>/<subject>/`. Model inputs use RGB values
 normalized to [-1, 1].
+
+Generate a table-style figure with actual gallery/probe examples at each
+preprocessing step (excluding downloads):
+
+```powershell
+python results/figures_generation/preprocess_generate_figure.py
+```
+
+The PNG (300 dpi) and SVG contain only the table in a 16:9 landscape layout,
+without a surrounding title or footer, and are saved under `results/preprocess/`.
+Alignment rows show the fixed eye targets, each image's rotation and scale,
+translation with the output window marked, and the final bicubic crop. These
+views explain the single warp used by preprocessing. Use
+`--subject 44 --camera 3` to select a different identity
+and visible-light camera. On Windows with Microsoft PowerPoint installed, run
+`python results/figures_generation/preprocess_generate_figure.py --pptx` to also create a single-slide
+`results/preprocess/preprocess_pipeline.pptx` with the figure fitted to the slide.
 
 The subject-disjoint [Bob/Idiap protocol](https://github.com/bioidiap/bob.db.scface/blob/master/bob/db/scface/create.py)
 defines these partitions:

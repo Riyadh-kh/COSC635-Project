@@ -3,3 +3,4 @@ torchvision==0.22.1
 numpy==1.26.4
 opencv-python-headless==4.10.0.84
 timm==0.4.12
+matplotlib==3.9.4
