@@ -22,9 +22,6 @@ partial fine-tuning, gallery/probe evaluation, and inference.
 ├── data/                   # Local dataset; ignored by Git
 ├── weights/                # Local checkpoints; ignored by Git
 ├── results/
-│   ├── figures_generation/
-│   │   └── preprocess_generate_figure.py # Table figure with real examples
-│   ├── preprocess/         # Preprocessing figure and PowerPoint slide
 │   ├── results.csv         # Individual seeds and mean/std
 │   └── failure_cases/      # Probe | correct gallery | predicted gallery
 └── docker/                 # Optional Docker setup
@@ -82,23 +79,6 @@ mugshots. The nose and mouth-center annotations are unused. Prepared images are
 lossless PNGs in `data/aligned/<split>/<subject>/`. Model inputs use RGB values
 normalized to [-1, 1].
 
-Generate a table-style figure with actual gallery/probe examples at each
-preprocessing step (excluding downloads):
-
-```powershell
-python results/figures_generation/preprocess_generate_figure.py
-```
-
-The PNG (300 dpi) and SVG contain only the table in a 16:9 landscape layout,
-without a surrounding title or footer, and are saved under `results/preprocess/`.
-Alignment rows show the fixed eye targets, each image's rotation and scale,
-translation with the output window marked, and the final bicubic crop. These
-views explain the single warp used by preprocessing. Use
-`--subject 44 --camera 3` to select a different identity
-and visible-light camera. On Windows with Microsoft PowerPoint installed, run
-`python results/figures_generation/preprocess_generate_figure.py --pptx` to also create a single-slide
-`results/preprocess/preprocess_pipeline.pptx` with the figure fitted to the slide.
-
 The subject-disjoint [Bob/Idiap protocol](https://github.com/bioidiap/bob.db.scface/blob/master/bob/db/scface/create.py)
 defines these partitions:
 
@@ -118,7 +98,7 @@ For the direct-resize ablation:
 
 ```powershell
 python preprocess.py --unaligned --output data/unaligned
-python evaluate.py --data data/unaligned --experiment unaligned --split dev
+python evaluate.py --data data/unaligned --experiment unaligned --split test
 ```
 
 ## Train
@@ -155,14 +135,14 @@ stage rather than resume an interrupted optimizer.
 
 ## Evaluate
 
+Run final evaluation on the held-out Test split after settings are fixed.
+`--split test` is also the default.
+
 ```powershell
 # Pretrained baseline
-python evaluate.py --split dev
+python evaluate.py --split test
 
 # Adapted model; stage and seed are read from its checkpoint
-python evaluate.py --checkpoint weights/finetune/seed_0/best.pt --split dev
-
-# Final held-out evaluation after settings are fixed
 python evaluate.py --checkpoint weights/finetune/seed_0/best.pt --split test
 ```
 
@@ -226,7 +206,7 @@ docker compose -f docker/compose.yaml run --rm facemoe python preprocess.py --do
 docker compose -f docker/compose.yaml run --rm facemoe python preprocess.py
 docker compose -f docker/compose.yaml run --rm facemoe python train.py --stage warmup --seed 0
 docker compose -f docker/compose.yaml run --rm facemoe python train.py --stage finetune --seed 0
-docker compose -f docker/compose.yaml run --rm facemoe python evaluate.py --split dev
+docker compose -f docker/compose.yaml run --rm facemoe python evaluate.py --split test
 ```
 
 Any Python command above can use this same Compose prefix. The project is mounted
