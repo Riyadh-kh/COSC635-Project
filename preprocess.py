@@ -1,8 +1,12 @@
 """Download SCface/weights, or align and split SCface into World, Dev, and Test."""
 
 import argparse
+from http.client import HTTPException
 from pathlib import Path
-from urllib.request import urlretrieve
+import re
+import time
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 from zipfile import ZipFile
 
 import cv2
@@ -53,16 +57,87 @@ def split_paths(data, split):
     return gallery, probes, subjects
 
 
+def download_file(url, destination, attempts=10):
+    """Retry interrupted transfers, retaining a .part file for later runs."""
+    destination = Path(destination)
+    partial = destination.with_name(destination.name + ".part")
+    # Older versions wrote incomplete downloads directly to the destination.
+    if destination.exists() and not partial.exists():
+        destination.replace(partial)
+
+    for attempt in range(attempts):
+        offset = partial.stat().st_size if partial.exists() else 0
+        headers = {"Accept-Encoding": "identity"}
+        if offset:
+            headers["Range"] = f"bytes={offset}-"
+        try:
+            with urlopen(Request(url, headers=headers), timeout=30) as response:
+                if response.status == 206:
+                    match = re.fullmatch(r"bytes (\d+)-(\d+)/(\d+)", response.headers.get("Content-Range", ""))
+                    if not match:
+                        raise URLError("Missing or invalid Content-Range in resumed download")
+                    start, end, total = map(int, match.groups())
+                    if start != offset or not start <= end < total:
+                        raise URLError("Server returned the wrong download range")
+                    mode = "ab"
+                elif response.status == 200:
+                    # Some servers ignore Range: replace the partial file instead
+                    # of appending a full response and corrupting the download.
+                    offset = 0
+                    length = response.headers.get("Content-Length")
+                    if length is None:
+                        raise URLError("Server did not report the download size")
+                    total = int(length)
+                    mode = "wb"
+                else:
+                    raise URLError(f"Unexpected HTTP status: {response.status}")
+
+                print(f"{destination.name}: starting at {offset / 1e6:.1f} / {total / 1e6:.1f} MB", flush=True)
+                last_report = time.monotonic()
+                with partial.open(mode) as output:
+                    while chunk := response.read(1024 * 1024):
+                        output.write(chunk)
+                        if time.monotonic() - last_report >= 5:
+                            print(f"{destination.name}: {output.tell() / 1e6:.1f} / {total / 1e6:.1f} MB", flush=True)
+                            last_report = time.monotonic()
+                    received = output.tell()
+                if received != total:
+                    raise URLError(f"Incomplete download: {received} of {total} bytes")
+            partial.replace(destination)
+            return
+        except HTTPError as error:
+            error.close()
+            match = re.fullmatch(r"bytes \*/(\d+)", error.headers.get("Content-Range", ""))
+            if error.code == 416 and match and partial.exists() and offset == int(match.group(1)):
+                # A previous run received everything but stopped before renaming.
+                partial.replace(destination)
+                return
+            if error.code not in (408, 429, 500, 502, 503, 504):
+                raise
+            failure = error
+        except (URLError, TimeoutError, ConnectionError, HTTPException) as error:
+            failure = error
+
+        if attempt + 1 == attempts:
+            raise RuntimeError(
+                f"Download failed after {attempts} attempts. Partial data is kept in {partial}; "
+                "run the same command again to resume."
+            ) from failure
+        delay = min(2 ** attempt, 10)
+        print(f"Download interrupted: {failure}. Retrying in {delay}s ({attempt + 2}/{attempts})...", flush=True)
+        time.sleep(delay)
+
+
 def download(target):
     if target in ("weights", "all"):
         Path("weights").mkdir(exist_ok=True)
         print("Downloading TinyFace weights (1.86 GB)...", flush=True)
-        urlretrieve(WEIGHTS_URL, "weights/model.pt")
+        download_file(WEIGHTS_URL, "weights/model.pt")
         print("Saved weights/model.pt")
     if target in ("data", "all"):
         Path("data").mkdir(exist_ok=True)
         print("Downloading SCface (1.55 GB)...", flush=True)
-        urlretrieve(DATA_URL, "data/scface.zip")
+        download_file(DATA_URL, "data/scface.zip")
         with ZipFile("data/scface.zip") as archive:
             archive.extractall("data")
         Path("data/scface.zip").unlink()

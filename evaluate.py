@@ -114,7 +114,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, default=Path("data/aligned"))
     parser.add_argument("--checkpoint", type=Path, default=Path("weights/model.pt"))
-    parser.add_argument("--split", choices=["dev", "test"], default="dev")
+    parser.add_argument("--split", choices=["dev", "test"], default="test")
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--experiment", help="CSV group; defaults to the checkpoint stage or baseline")
     parser.add_argument("--seed", type=int, help="Defaults to the seed recorded in the checkpoint")
