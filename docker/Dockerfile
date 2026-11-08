@@ -1,13 +1,17 @@
-FROM pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime
+FROM python:3.12-slim-bookworm
 
-ENV PYTHONUNBUFFERED=1 \
-    OMP_NUM_THREADS=4
+ARG TORCH_EXTRA=cu128
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
+    UV_PYTHON_DOWNLOADS=never \
+    PYTHONUNBUFFERED=1 \
+    OMP_NUM_THREADS=4 \
+    PATH=/opt/venv/bin:$PATH
 
-COPY requirements.txt /tmp/requirements.txt
-RUN pip install --no-cache-dir -r /tmp/requirements.txt
-
+RUN python -m pip install --no-cache-dir uv==0.13.5
 WORKDIR /workspace
+COPY pyproject.toml uv.lock .python-version ./
+RUN uv sync --locked --extra ${TORCH_EXTRA}
+COPY common.py preprocess.py train.py evaluate.py inference.py ./
 COPY backbones/ backbones/
 COPY configs/ configs/
-COPY preprocess.py train.py evaluate.py inference.py ./
-CMD ["python", "evaluate.py", "--help"]
+CMD ["python", "train.py", "--help"]

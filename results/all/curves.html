@@ -1,0 +1,41 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Training and validation curves</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{font-family:system-ui,sans-serif;max-width:1040px;margin:32px auto;padding:0 20px;color:#163d60}img{max-width:100%;height:auto}table{border-collapse:collapse}th,td{border:1px solid #ccd3da;padding:6px 12px}p{line-height:1.5}</style>
+<h1>Training and validation curves</h1><p>A snapshot of completed epochs. Rerun the plotting command and refresh this page for updates. No checkpoint or Test inference is used.</p>
+<p>Training losses and accuracy use the World CosFace classifier. Validation uses Development gallery–probe retrieval. These losses have different definitions; their numerical gap is not an ordinary training–validation generalization gap. Rank-1 selects checkpoints; retrieval loss is diagnostic only.</p>
+<p>Stage 1 freezes the embedding model: new logs repeat one measured Dev result throughout warm-up. Older logs may have no warm-up validation or retrieval loss. Missing measurements are omitted, never filled with zero.</p>
+<table><tr><th>Stage</th><th>Seed</th><th>Rows</th><th>Last epoch</th><th>Dev loss logged for every row</th></tr>
+<tr><td>warmup</td><td>0</td><td>10</td><td>10</td><td>yes</td></tr>
+<tr><td>warmup</td><td>1</td><td>10</td><td>10</td><td>yes</td></tr>
+<tr><td>warmup</td><td>2</td><td>10</td><td>10</td><td>yes</td></tr>
+<tr><td>partial</td><td>0</td><td>15</td><td>15</td><td>yes</td></tr>
+<tr><td>partial</td><td>1</td><td>15</td><td>15</td><td>yes</td></tr>
+<tr><td>partial</td><td>2</td><td>15</td><td>15</td><td>yes</td></tr>
+<tr><td>full</td><td>0</td><td>5</td><td>5</td><td>yes</td></tr>
+<tr><td>full</td><td>1</td><td>5</td><td>5</td><td>yes</td></tr>
+<tr><td>full</td><td>2</td><td>5</td><td>5</td><td>yes</td></tr>
+</table>
+<h2>warmup: Training total loss</h2><img src="plots/warmup_loss.svg" alt="warmup: Training total loss">
+<h2>warmup: Training CosFace loss</h2><img src="plots/warmup_identity_loss.svg" alt="warmup: Training CosFace loss">
+<h2>warmup: World classifier accuracy percent</h2><img src="plots/warmup_world_accuracy_percent.svg" alt="warmup: World classifier accuracy percent">
+<h2>warmup: Dev validation retrieval loss</h2><img src="plots/warmup_dev_retrieval_loss.svg" alt="warmup: Dev validation retrieval loss">
+<h2>warmup: Dev validation Rank-1 percent</h2><img src="plots/warmup_dev_rank1_percent.svg" alt="warmup: Dev validation Rank-1 percent">
+<h2>warmup: Dev validation Rank-5 percent</h2><img src="plots/warmup_dev_rank5_percent.svg" alt="warmup: Dev validation Rank-5 percent">
+<h2>warmup: Learning rate at epoch end</h2><img src="plots/warmup_lr_last.svg" alt="warmup: Learning rate at epoch end">
+<h2>partial: Training total loss</h2><img src="plots/partial_loss.svg" alt="partial: Training total loss">
+<h2>partial: Training CosFace loss</h2><img src="plots/partial_identity_loss.svg" alt="partial: Training CosFace loss">
+<h2>partial: Training router auxiliary loss</h2><img src="plots/partial_aux_loss.svg" alt="partial: Training router auxiliary loss">
+<h2>partial: World classifier accuracy percent</h2><img src="plots/partial_world_accuracy_percent.svg" alt="partial: World classifier accuracy percent">
+<h2>partial: Dev validation retrieval loss</h2><img src="plots/partial_dev_retrieval_loss.svg" alt="partial: Dev validation retrieval loss">
+<h2>partial: Dev validation Rank-1 percent</h2><img src="plots/partial_dev_rank1_percent.svg" alt="partial: Dev validation Rank-1 percent">
+<h2>partial: Dev validation Rank-5 percent</h2><img src="plots/partial_dev_rank5_percent.svg" alt="partial: Dev validation Rank-5 percent">
+<h2>partial: Learning rate at epoch end</h2><img src="plots/partial_lr_last.svg" alt="partial: Learning rate at epoch end">
+<h2>full: Training total loss</h2><img src="plots/full_loss.svg" alt="full: Training total loss">
+<h2>full: Training CosFace loss</h2><img src="plots/full_identity_loss.svg" alt="full: Training CosFace loss">
+<h2>full: Training router auxiliary loss</h2><img src="plots/full_aux_loss.svg" alt="full: Training router auxiliary loss">
+<h2>full: World classifier accuracy percent</h2><img src="plots/full_world_accuracy_percent.svg" alt="full: World classifier accuracy percent">
+<h2>full: Dev validation retrieval loss</h2><img src="plots/full_dev_retrieval_loss.svg" alt="full: Dev validation retrieval loss">
+<h2>full: Dev validation Rank-1 percent</h2><img src="plots/full_dev_rank1_percent.svg" alt="full: Dev validation Rank-1 percent">
+<h2>full: Dev validation Rank-5 percent</h2><img src="plots/full_dev_rank5_percent.svg" alt="full: Dev validation Rank-5 percent">
+<h2>full: Learning rate at epoch end</h2><img src="plots/full_lr_last.svg" alt="full: Learning rate at epoch end">
+</html>

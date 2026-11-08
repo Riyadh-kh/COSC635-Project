@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="370" viewBox="0 0 900 370" role="img"><title>warmup: Learning rate at epoch end</title>
+<rect width="900" height="370" fill="white"/>
+<text x="70" y="30" font-family="sans-serif" font-size="19">warmup: Learning rate at epoch end</text>
+<path d="M70 305.00H670" stroke="#ddd"/>
+<text x="62" y="309.00" text-anchor="end" font-family="sans-serif" font-size="11">-8e-05</text>
+<path d="M70 247.50H670" stroke="#ddd"/>
+<text x="62" y="251.50" text-anchor="end" font-family="sans-serif" font-size="11">0.00021</text>
+<path d="M70 190.00H670" stroke="#ddd"/>
+<text x="62" y="194.00" text-anchor="end" font-family="sans-serif" font-size="11">0.0005</text>
+<path d="M70 132.50H670" stroke="#ddd"/>
+<text x="62" y="136.50" text-anchor="end" font-family="sans-serif" font-size="11">0.00079</text>
+<path d="M70 75.00H670" stroke="#ddd"/>
+<text x="62" y="79.00" text-anchor="end" font-family="sans-serif" font-size="11">0.00108</text>
+<text x="70.00" y="325" text-anchor="middle" font-family="sans-serif" font-size="12">1</text>
+<text x="336.67" y="325" text-anchor="middle" font-family="sans-serif" font-size="12">5</text>
+<text x="670.00" y="325" text-anchor="middle" font-family="sans-serif" font-size="12">10</text>
+<polyline points="70.00,190.00 136.67,90.86 203.33,115.14 270.00,140.00 336.67,164.85 403.33,189.71 470.00,214.57 536.67,239.42 603.33,264.28 670.00,289.14" fill="none" stroke="#163d60" stroke-width="2"/>
+<text x="700" y="80" fill="#163d60" font-family="sans-serif" font-size="12">seed 0</text>
+<circle cx="70.00" cy="190.00" r="3" fill="#163d60"/>
+<circle cx="136.67" cy="90.86" r="3" fill="#163d60"/>
+<circle cx="203.33" cy="115.14" r="3" fill="#163d60"/>
+<circle cx="270.00" cy="140.00" r="3" fill="#163d60"/>
+<circle cx="336.67" cy="164.85" r="3" fill="#163d60"/>
+<circle cx="403.33" cy="189.71" r="3" fill="#163d60"/>
+<circle cx="470.00" cy="214.57" r="3" fill="#163d60"/>
+<circle cx="536.67" cy="239.42" r="3" fill="#163d60"/>
+<circle cx="603.33" cy="264.28" r="3" fill="#163d60"/>
+<circle cx="670.00" cy="289.14" r="3" fill="#163d60"/>
+<polyline points="70.00,190.00 136.67,90.86 203.33,115.14 270.00,140.00 336.67,164.85 403.33,189.71 470.00,214.57 536.67,239.42 603.33,264.28 670.00,289.14" fill="none" stroke="#157c84" stroke-width="2"/>
+<text x="700" y="100" fill="#157c84" font-family="sans-serif" font-size="12">seed 1</text>
+<circle cx="70.00" cy="190.00" r="3" fill="#157c84"/>
+<circle cx="136.67" cy="90.86" r="3" fill="#157c84"/>
+<circle cx="203.33" cy="115.14" r="3" fill="#157c84"/>
+<circle cx="270.00" cy="140.00" r="3" fill="#157c84"/>
+<circle cx="336.67" cy="164.85" r="3" fill="#157c84"/>
+<circle cx="403.33" cy="189.71" r="3" fill="#157c84"/>
+<circle cx="470.00" cy="214.57" r="3" fill="#157c84"/>
+<circle cx="536.67" cy="239.42" r="3" fill="#157c84"/>
+<circle cx="603.33" cy="264.28" r="3" fill="#157c84"/>
+<circle cx="670.00" cy="289.14" r="3" fill="#157c84"/>
+<polyline points="70.00,190.00 136.67,90.86 203.33,115.14 270.00,140.00 336.67,164.85 403.33,189.71 470.00,214.57 536.67,239.42 603.33,264.28 670.00,289.14" fill="none" stroke="#b86419" stroke-width="2"/>
+<text x="700" y="120" fill="#b86419" font-family="sans-serif" font-size="12">seed 2</text>
+<circle cx="70.00" cy="190.00" r="3" fill="#b86419"/>
+<circle cx="136.67" cy="90.86" r="3" fill="#b86419"/>
+<circle cx="203.33" cy="115.14" r="3" fill="#b86419"/>
+<circle cx="270.00" cy="140.00" r="3" fill="#b86419"/>
+<circle cx="336.67" cy="164.85" r="3" fill="#b86419"/>
+<circle cx="403.33" cy="189.71" r="3" fill="#b86419"/>
+<circle cx="470.00" cy="214.57" r="3" fill="#b86419"/>
+<circle cx="536.67" cy="239.42" r="3" fill="#b86419"/>
+<circle cx="603.33" cy="264.28" r="3" fill="#b86419"/>
+<circle cx="670.00" cy="289.14" r="3" fill="#b86419"/>
+<path d="M70 75V305H670" fill="none" stroke="black"/>
+<text x="360" y="351" font-family="sans-serif" font-size="12">Epoch</text>
+<text x="16" y="190" transform="rotate(-90 16 190)" text-anchor="middle" font-family="sans-serif" font-size="12">Learning rate at epoch end</text>
+</svg>

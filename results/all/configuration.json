@@ -1,0 +1,115 @@
+{
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "alignment": {
+    "coordinate_origin": 0,
+    "template_112": [
+      [
+        38.2946,
+        51.6963
+      ],
+      [
+        73.5318,
+        51.5014
+      ],
+      [
+        56.0252,
+        71.7366
+      ],
+      [
+        56.1396,
+        92.2848
+      ]
+    ],
+    "image_size": 120,
+    "interpolation": "bilinear",
+    "border": "black"
+  },
+  "training": {
+    "optimizer": "AdamW",
+    "weight_decay": 0.1,
+    "betas": [
+      0.9,
+      0.999
+    ],
+    "eps": 1e-08,
+    "poly_power": 1.0,
+    "clip_grad_norm": 5.0,
+    "cosface_scale": 64.0,
+    "cosface_margin": 0.4,
+    "horizontal_flip_probability": 0.5,
+    "partial_scope": "all_moe",
+    "freeze_batchnorm_statistics": true,
+    "num_workers": 0,
+    "drop_last": false,
+    "adamw_foreach": false,
+    "activation_checkpointing": true,
+    "grad_scaler": {
+      "init_scale": 65536.0,
+      "growth_factor": 2.0,
+      "backoff_factor": 0.5,
+      "growth_interval": 2000
+    }
+  },
+  "stages": {
+    "warmup": {
+      "epochs": 10,
+      "warmup_epochs": 2,
+      "batch_size": 16,
+      "lr": 0.001,
+      "amp": false,
+      "aux_multiplier": 0.0
+    },
+    "partial": {
+      "epochs": 15,
+      "warmup_epochs": 1,
+      "batch_size": 8,
+      "lr": 1e-05,
+      "amp": true,
+      "aux_multiplier": 10.0
+    },
+    "full": {
+      "epochs": 5,
+      "warmup_epochs": 1,
+      "batch_size": 8,
+      "lr": 5e-06,
+      "amp": true,
+      "aux_multiplier": 10.0
+    }
+  },
+  "evaluation": {
+    "batch_size": 8,
+    "precision": "fp32",
+    "flip_test": false,
+    "tie_rule": "ascending_subject_id"
+  },
+  "validation": {
+    "retrieval_temperature": 0.1
+  },
+  "memory": {
+    "headroom_gib": 0.5,
+    "probe_batches": 2
+  },
+  "benchmark": {
+    "warmup": 20,
+    "iterations": 100,
+    "subjects": [
+      44,
+      54,
+      65,
+      76,
+      87
+    ]
+  },
+  "selection": {
+    "metric": "dev_overall_rank1",
+    "ties": "earliest_epoch"
+  },
+  "execution": {
+    "deterministic": true,
+    "tf32": false
+  }
+}

@@ -1,0 +1,84 @@
+{
+  "experiment": "partial",
+  "seed": 1,
+  "split": "dev",
+  "selected_epoch": 1,
+  "metrics": {
+    "overall": {
+      "probes": 660,
+      "rank1_percent": 99.69696969696969,
+      "rank5_percent": 100.0,
+      "retrieval_loss": 0.6683020080475809
+    },
+    "distance_1": {
+      "probes": 220,
+      "rank1_percent": 99.0909090909091,
+      "rank5_percent": 100.0,
+      "retrieval_loss": 1.3318119242472717
+    },
+    "distance_2": {
+      "probes": 220,
+      "rank1_percent": 100.0,
+      "rank5_percent": 100.0,
+      "retrieval_loss": 0.4679244071477603
+    },
+    "distance_3": {
+      "probes": 220,
+      "rank1_percent": 100.0,
+      "rank5_percent": 100.0,
+      "retrieval_loss": 0.20516969274771038
+    }
+  },
+  "gallery_images": 44,
+  "identity": {
+    "checkpoint_sha256": "c677a954bff09d334465685bd940c75f2ee06a00d03e506dd674f2d80b2ae166",
+    "dataset_id": "8071384af99e9c6e1165be38a04a78278d0d03615ecb3026562bb4ea9e5ec686",
+    "source_id": "1f10b56850b503fb511fa95cf90f3ed279f7955369ea7d6770716ba84fb94af8",
+    "execution_id": "4d778c6116e1b62cd6c366f50bf128f9da8590fd44c2ac99aacde669752567d0",
+    "batch_size": 8,
+    "precision": "fp32",
+    "split": "dev",
+    "retrieval_temperature": 0.1
+  },
+  "environment": {
+    "python": "3.12.13",
+    "platform": "Linux-6.18.60-1-lts-x86_64-with-glibc2.44",
+    "cpu": "11th Gen Intel(R) Core(TM) i9-11900K @ 3.50GHz",
+    "cpu_count": 16,
+    "ram_gib": 62.69,
+    "torch": "2.7.1+cu128",
+    "torchvision": "0.22.1+cu128",
+    "numpy": "1.26.4",
+    "pillow": "10.4.0",
+    "cuda_build": "12.8",
+    "torch_threads": 8,
+    "torch_interop_threads": 8,
+    "cuda_allocator_config": "default",
+    "gpu": "NVIDIA GeForce RTX 3080 Ti",
+    "gpu_memory_gib": 11.68,
+    "compute_capability": [
+      8,
+      6
+    ],
+    "driver": "615.78.08"
+  },
+  "parameters": {
+    "total_parameters": 463981776,
+    "expert_parameters": 375393024,
+    "effective_active_parameters_per_token": 338850768,
+    "trainable_backbone_parameters": 0
+  },
+  "training_parameters": {
+    "total_parameters": 463981776,
+    "expert_parameters": 375393024,
+    "effective_active_parameters_per_token": 338850768,
+    "trainable_backbone_parameters": 414158112,
+    "trainable_classifier_parameters": 22016
+  },
+  "artifacts": {
+    "embeddings.npz": "036c3ff4887eff6fde609007e1daba2da84ae7f4d281dcf433891b22b9f2ae7a",
+    "predictions.csv": "6c2d0bca86b0f2865e8d0535671b78925856ecd1eb675f22037441af832c3669",
+    "routing.json": "2f4fdc916003e0088f7aeadd95ebc0a3b00a7f9a31d2ce94dc3bc900c4fa9add",
+    "failure_cases/index.csv": "4461022ffacc90bf5523a5b2ab08dfa5458d606c591da370c1ffcc0cc7a15077"
+  }
+}

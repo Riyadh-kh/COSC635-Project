@@ -1,0 +1,337 @@
+{
+  "configuration": {
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "alignment": {
+      "coordinate_origin": 0,
+      "template_112": [
+        [
+          38.2946,
+          51.6963
+        ],
+        [
+          73.5318,
+          51.5014
+        ],
+        [
+          56.0252,
+          71.7366
+        ],
+        [
+          56.1396,
+          92.2848
+        ]
+      ],
+      "image_size": 120,
+      "interpolation": "bilinear",
+      "border": "black"
+    },
+    "training": {
+      "optimizer": "AdamW",
+      "weight_decay": 0.1,
+      "betas": [
+        0.9,
+        0.999
+      ],
+      "eps": 1e-08,
+      "poly_power": 1.0,
+      "clip_grad_norm": 5.0,
+      "cosface_scale": 64.0,
+      "cosface_margin": 0.4,
+      "horizontal_flip_probability": 0.5,
+      "partial_scope": "all_moe",
+      "freeze_batchnorm_statistics": true,
+      "num_workers": 0,
+      "drop_last": false,
+      "adamw_foreach": false,
+      "activation_checkpointing": true,
+      "grad_scaler": {
+        "init_scale": 65536.0,
+        "growth_factor": 2.0,
+        "backoff_factor": 0.5,
+        "growth_interval": 2000
+      }
+    },
+    "stages": {
+      "warmup": {
+        "epochs": 10,
+        "warmup_epochs": 2,
+        "batch_size": 16,
+        "lr": 0.001,
+        "amp": false,
+        "aux_multiplier": 0.0
+      },
+      "partial": {
+        "epochs": 15,
+        "warmup_epochs": 1,
+        "batch_size": 8,
+        "lr": 1e-05,
+        "amp": true,
+        "aux_multiplier": 10.0
+      },
+      "full": {
+        "epochs": 5,
+        "warmup_epochs": 1,
+        "batch_size": 8,
+        "lr": 5e-06,
+        "amp": true,
+        "aux_multiplier": 10.0
+      }
+    },
+    "evaluation": {
+      "batch_size": 8,
+      "precision": "fp32",
+      "flip_test": false,
+      "tie_rule": "ascending_subject_id"
+    },
+    "validation": {
+      "retrieval_temperature": 0.1
+    },
+    "memory": {
+      "headroom_gib": 0.5,
+      "probe_batches": 2
+    },
+    "benchmark": {
+      "warmup": 20,
+      "iterations": 100,
+      "subjects": [
+        44,
+        54,
+        65,
+        76,
+        87
+      ]
+    },
+    "selection": {
+      "metric": "dev_overall_rank1",
+      "ties": "earliest_epoch"
+    },
+    "execution": {
+      "deterministic": true,
+      "tf32": false
+    }
+  },
+  "dataset_id": "8071384af99e9c6e1165be38a04a78278d0d03615ecb3026562bb4ea9e5ec686",
+  "source_id": "1f10b56850b503fb511fa95cf90f3ed279f7955369ea7d6770716ba84fb94af8",
+  "execution_id": "4d778c6116e1b62cd6c366f50bf128f9da8590fd44c2ac99aacde669752567d0",
+  "include_full": true,
+  "tinyface_sha256": "af218f8c5fe78f5c884a4c2ef22276261303797b6aea6f518d83f5e8f5dd6014",
+  "briar_sha256": "57087ca1e108ff5e6f59e13295e76e65f6d96e35111690d2c88fc9a474d6363c",
+  "reuse_warmups": null,
+  "warmup_history": null,
+  "identity": {
+    "configuration": {
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "alignment": {
+        "coordinate_origin": 0,
+        "template_112": [
+          [
+            38.2946,
+            51.6963
+          ],
+          [
+            73.5318,
+            51.5014
+          ],
+          [
+            56.0252,
+            71.7366
+          ],
+          [
+            56.1396,
+            92.2848
+          ]
+        ],
+        "image_size": 120,
+        "interpolation": "bilinear",
+        "border": "black"
+      },
+      "training": {
+        "optimizer": "AdamW",
+        "weight_decay": 0.1,
+        "betas": [
+          0.9,
+          0.999
+        ],
+        "eps": 1e-08,
+        "poly_power": 1.0,
+        "clip_grad_norm": 5.0,
+        "cosface_scale": 64.0,
+        "cosface_margin": 0.4,
+        "horizontal_flip_probability": 0.5,
+        "partial_scope": "all_moe",
+        "freeze_batchnorm_statistics": true,
+        "num_workers": 0,
+        "drop_last": false,
+        "adamw_foreach": false,
+        "activation_checkpointing": true,
+        "grad_scaler": {
+          "init_scale": 65536.0,
+          "growth_factor": 2.0,
+          "backoff_factor": 0.5,
+          "growth_interval": 2000
+        }
+      },
+      "stages": {
+        "warmup": {
+          "epochs": 10,
+          "warmup_epochs": 2,
+          "batch_size": 16,
+          "lr": 0.001,
+          "amp": false,
+          "aux_multiplier": 0.0
+        },
+        "partial": {
+          "epochs": 15,
+          "warmup_epochs": 1,
+          "batch_size": 8,
+          "lr": 1e-05,
+          "amp": true,
+          "aux_multiplier": 10.0
+        },
+        "full": {
+          "epochs": 5,
+          "warmup_epochs": 1,
+          "batch_size": 8,
+          "lr": 5e-06,
+          "amp": true,
+          "aux_multiplier": 10.0
+        }
+      },
+      "evaluation": {
+        "batch_size": 8,
+        "precision": "fp32",
+        "flip_test": false,
+        "tie_rule": "ascending_subject_id"
+      },
+      "validation": {
+        "retrieval_temperature": 0.1
+      },
+      "memory": {
+        "headroom_gib": 0.5,
+        "probe_batches": 2
+      },
+      "benchmark": {
+        "warmup": 20,
+        "iterations": 100,
+        "subjects": [
+          44,
+          54,
+          65,
+          76,
+          87
+        ]
+      },
+      "selection": {
+        "metric": "dev_overall_rank1",
+        "ties": "earliest_epoch"
+      },
+      "execution": {
+        "deterministic": true,
+        "tf32": false
+      }
+    },
+    "dataset_id": "8071384af99e9c6e1165be38a04a78278d0d03615ecb3026562bb4ea9e5ec686",
+    "source_id": "1f10b56850b503fb511fa95cf90f3ed279f7955369ea7d6770716ba84fb94af8",
+    "execution_id": "4d778c6116e1b62cd6c366f50bf128f9da8590fd44c2ac99aacde669752567d0",
+    "include_full": true,
+    "tinyface_sha256": "af218f8c5fe78f5c884a4c2ef22276261303797b6aea6f518d83f5e8f5dd6014",
+    "briar_sha256": "57087ca1e108ff5e6f59e13295e76e65f6d96e35111690d2c88fc9a474d6363c",
+    "reuse_warmups": null,
+    "warmup_history": null
+  },
+  "environment": {
+    "python": "3.12.13",
+    "platform": "Linux-6.18.60-1-lts-x86_64-with-glibc2.44",
+    "cpu": "11th Gen Intel(R) Core(TM) i9-11900K @ 3.50GHz",
+    "cpu_count": 16,
+    "ram_gib": 62.69,
+    "torch": "2.7.1+cu128",
+    "torchvision": "0.22.1+cu128",
+    "numpy": "1.26.4",
+    "pillow": "10.4.0",
+    "cuda_build": "12.8",
+    "torch_threads": 8,
+    "torch_interop_threads": 8,
+    "cuda_allocator_config": "default",
+    "gpu": "NVIDIA GeForce RTX 3080 Ti",
+    "gpu_memory_gib": 11.68,
+    "compute_capability": [
+      8,
+      6
+    ],
+    "driver": "615.78.08"
+  },
+  "models": [
+    {
+      "name": "zero_shot",
+      "kind": "zero_shot",
+      "seed": null,
+      "checkpoint": "../../weights/tinyface/model.pt",
+      "sha256": "af218f8c5fe78f5c884a4c2ef22276261303797b6aea6f518d83f5e8f5dd6014"
+    },
+    {
+      "name": "partial_seed_0",
+      "kind": "partial",
+      "seed": 0,
+      "checkpoint": "../../weights/all/partial/seed_0/best.pt",
+      "sha256": "acb8539773b74b4a02f09db453ed376d8d3ecea2d5dbdbb7db7d2041f88624b1",
+      "selected_epoch": 2
+    },
+    {
+      "name": "full_seed_0",
+      "kind": "full",
+      "seed": 0,
+      "checkpoint": "../../weights/all/full/seed_0/best.pt",
+      "sha256": "260c4963ac7a3c2897d28f1a727eb58cceab0475332359af344c8b093a5a5680",
+      "selected_epoch": 3
+    },
+    {
+      "name": "partial_seed_1",
+      "kind": "partial",
+      "seed": 1,
+      "checkpoint": "../../weights/all/partial/seed_1/best.pt",
+      "sha256": "c677a954bff09d334465685bd940c75f2ee06a00d03e506dd674f2d80b2ae166",
+      "selected_epoch": 1
+    },
+    {
+      "name": "full_seed_1",
+      "kind": "full",
+      "seed": 1,
+      "checkpoint": "../../weights/all/full/seed_1/best.pt",
+      "sha256": "8ba9a7a4b570ce23a2e48f25dbafc1d5fe78ee23155f52c44236cae279f84e00",
+      "selected_epoch": 2
+    },
+    {
+      "name": "partial_seed_2",
+      "kind": "partial",
+      "seed": 2,
+      "checkpoint": "../../weights/all/partial/seed_2/best.pt",
+      "sha256": "59478861ab2f3ca5503d24e599eef773599d229ab44bdf2278110c58334eeae2",
+      "selected_epoch": 14
+    },
+    {
+      "name": "full_seed_2",
+      "kind": "full",
+      "seed": 2,
+      "checkpoint": "../../weights/all/full/seed_2/best.pt",
+      "sha256": "87686552663aeb79260d12dfe52a2612bf022b8692c87fb259bca411bf46c216",
+      "selected_epoch": 3
+    },
+    {
+      "name": "briar_zero_shot",
+      "kind": "briar_zero_shot",
+      "seed": null,
+      "checkpoint": "../../weights/briar/model.pt",
+      "sha256": "57087ca1e108ff5e6f59e13295e76e65f6d96e35111690d2c88fc9a474d6363c"
+    }
+  ],
+  "ready_for_test": true
+}

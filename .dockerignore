@@ -1,12 +1,8 @@
 .git
-.vendor
 .venv
-venv
+__pycache__
+**/__pycache__
 data
 weights
 results
-__pycache__
-**/__pycache__
-*.pyc
-.env
-kaggle.json
+*.zip

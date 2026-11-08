@@ -1,218 +1,552 @@
 # FaceMoE on SCface
 
-Face identification with the original FaceMoE backbone: classifier warm-up,
-partial fine-tuning, gallery/probe evaluation, and inference.
+TinyFace zero-shot identification, classifier warm-up and subject-disjoint
+adaptation on SCface. The default experiment follows the assignment, including
+three seeds, Development selection, distance metrics and a separate final Test suite.
 
-## Layout
+## Repository
 
 ```text
-├── README.md
-├── requirements.txt
-├── LICENSE
-├── .gitignore
-├── .dockerignore
-├── backbones/              # Original FaceMoE model code and license
-├── configs/
-│   ├── warmup.py           # Stage 1 settings
-│   └── finetune.py         # Stage 2 settings
-├── preprocess.py           # Downloads, alignment, resizing, dataset split
-├── train.py                # Classifier warm-up and partial fine-tuning
-├── evaluate.py             # Rank-1, Rank-5, distance results, efficiency
-├── inference.py            # Recognize a probe against gallery images
-├── data/                   # Local dataset; ignored by Git
-├── weights/                # Local checkpoints; ignored by Git
-├── results/
-│   ├── results.csv         # Individual seeds and mean/std
-│   └── failure_cases/      # Probe | correct gallery | predicted gallery
-└── docker/                 # Optional Docker setup
-    ├── Dockerfile
-    └── compose.yaml
+preprocess.py          Downloads, four-landmark alignment, checkpoint conversion
+train.py               Individual stages and the complete experiment
+evaluate.py            Identification, final suite, benchmarking and reports
+inference.py           One aligned probe against a gallery
+common.py              Shared protocol, checkpoint, data and reproducibility rules
+backbones/             Checkpoint-compatible FaceMoE and its upstream license
+configs/experiment.json
+data/                  Raw and prepared SCface, excluded from Git
+weights/               Downloaded and trained checkpoints, excluded from Git
+results/               Configurations, logs, predictions, reports and plots
+tests/test_pipeline.py
+docker/
+pyproject.toml
+uv.lock
+.python-version
+requirements.txt       CPU compatibility export
+ASSUMPTIONS.md         Compact independent choices, reasons and references
+METHOD.md              Development provenance; optional before publication
+LICENSE
 ```
 
-Run commands from the repository root. Python scripts are the default workflow;
-Docker is an alternative described below. Settings are plain dictionaries in
-`configs/`; there is no configuration framework or test suite.
+`common.py` avoids four copies of the same data and checkpoint rules. There is
+no extra application package, CLI wrapper, patch folder or audit folder.
+Hatchling was removed: this is a script repository, so uv manages dependencies
+with `package = false`; it does not build or install the project itself.
 
-## Local setup
+## 1  Install
 
-Use Python 3.10-3.12. For Windows PowerShell with an NVIDIA GPU:
+Use Python 3.12 and uv. Run every command from this repository's root.
+
+```bash
+uv python install 3.12
+uv sync --locked --extra cu128
+```
+
+For CPU inference and the test suite, use `uv sync --locked --extra cpu`
+instead. `uv sync --locked` alone installs only NumPy and Pillow for preparation
+and reporting. The CPU and CUDA extras are mutually exclusive.
+
+Activate the environment on Linux/macOS:
+
+```bash
+source .venv/bin/activate
+```
+
+On Windows PowerShell:
 
 ```powershell
-py -3.10 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install torch==2.7.1 torchvision==0.22.1 --index-url https://download.pytorch.org/whl/cu128
+.venv\Scripts\Activate.ps1
+```
+
+After activation, use ordinary `python` commands below. Alternatively, prefix
+each command with `uv run --locked --extra cu128`.
+
+The CUDA wheel supplies its runtime libraries; install a compatible NVIDIA
+driver on the host. No MXNet, DALI, Apex, timm, CUDA compiler or custom fused
+extension is required. CPU execution cannot reproduce the specified AMP stage.
+
+The backbone has about 464 million parameters. The default partial policy
+trains about 414 million of them: FP32 parameters, trainable gradients and
+AdamW moments alone require roughly 6.36 GiB before activations and CUDA
+overhead. Available GPU memory must cover the complete run; no minimum-VRAM
+claim has been validated here. Record the actual runtime environment and peak
+memory, which the training outputs collect.
+
+`requirements.txt` is a CPU-only compatibility export of the lock. For pip:
+
+```bash
 python -m pip install -r requirements.txt
 ```
 
-On Linux, use `python3.10 -m venv .venv` and `source .venv/bin/activate`, then the
-same pip commands. Training, evaluation, and inference default to CUDA. Pass
-`--device cpu` to use the CPU; this large model will be much slower.
+Use the CUDA uv extra for the primary training experiment. The lock pins the
+dependency versions; changing the environment requires a new recorded experiment.
 
-## Download and preprocess
+## 2  Obtain the inputs
 
-```powershell
-python preprocess.py --download weights
+Download the fixed TinyFace checkpoint and SCface version 1:
+
+```bash
+python preprocess.py --download tinyface
 python preprocess.py --download data
-python preprocess.py
 ```
 
-Skip downloads when the files already exist. Interrupted downloads automatically
-retry and resume; if all retries fail, run the same command again. Partial files
-are kept with a `.part` suffix until the download completes. Download links:
+Downloads retain `.part` files and resume when supported. TinyFace uses the
+immutable Hugging Face revision in `preprocess.py` and checks the expected
+SHA-256 recorded in the source project. Download metadata records the URL and
+actual file hash. Existing files are accepted only if the expected hash matches.
 
-- [TinyFace pretrained checkpoint](https://huggingface.co/kartiknarayan/FaceMoE/resolve/17296be68de1cba76da667cb3a158494c780edb8/swin4m_exp_3_k_2_tinyface_full/model.pt): save as `weights/model.pt` (about 1.86 GB).
-- [SCface dataset, version 1](https://www.kaggle.com/api/v1/datasets/download/yazkarajih/scface?datasetVersionNumber=1): extract under `data/` (about 1.55 GB).
-
-Expected source files:
+If Kaggle requires authentication, obtain the ZIP manually from the
+[dataset page](https://www.kaggle.com/datasets/yazkarajih/scface) and extract it.
+Existing checkpoints can be placed at the path below or supplied with
+`--checkpoint`.
 
 ```text
+weights/tinyface/model.pt
 data/SCface_database/
-├── all.txt
-├── mugshot_frontal_cropped_all/
-└── surveillance_cameras_all/
-weights/model.pt
+    mugshot_frontal_cropped_all/
+    surveillance_cameras_all/
+    all.txt
+    mugshot_frontal_cropped.txt       if provided
+    distance1_cam1.txt ...           if provided
 ```
 
-`preprocess.py` uses the two eye centers in `all.txt` to align faces directly to
-120 x 120 with bicubic interpolation. Coordinates match the **cropped** frontal
-mugshots. The nose and mouth-center annotations are unused. Prepared images are
-lossless PNGs in `data/aligned/<split>/<subject>/`. Model inputs use RGB values
-normalized to [-1, 1].
+The alternative `surveillance_cameras_distance_1/cam_1/` layout is also supported
+for all three distances and cameras 1–5. Subset annotation files are preferred
+when available and cross-checked against `all.txt`; otherwise `all.txt` is used.
 
-The subject-disjoint [Bob/Idiap protocol](https://github.com/bioidiap/bob.db.scface/blob/master/bob/db/scface/create.py)
-defines these partitions:
+Checkpoints are deliberately not included in this source archive. The initial
+model alone is about 1.86 GB. Adaptation also saves full `best.pt` and resumable
+`last.pt` files under `weights/`; allow substantial disk space, including an
+extra temporary copy during atomic checkpoint replacement.
 
-| Split | Identities | Images | Purpose |
-|---|---|---:|---|
-| World | 001-043 | 688 | Training only |
-| Dev | 044-087 | 704 | Checkpoint selection |
-| Test | 088-130 | 688 | Final evaluation |
+## 3  Prepare and inspect
 
-Each identity has one frontal gallery image and 15 probes: cameras 1-5 at three
-distances. Distance IDs are 1 = 4.20 m, 2 = 2.60 m, 3 = 1.00 m. Infrared cameras
-and rotated mugshots are excluded. Preprocessing assigns the fixed identity
-partitions; it does not randomly split images. Use `--split world`, `--split dev`,
-or `--split test` to prepare one partition.
-
-## Train
-
-```powershell
-python train.py --stage warmup --seed 0
-python train.py --stage finetune --seed 0
+```bash
+python preprocess.py --raw data/SCface_database --output data/prepared
 ```
 
-Stage 1 freezes the backbone, including its BatchNorm statistics and dropout,
-and trains a bias-free 512-to-43 CosFace classifier on World. Defaults: 10 epochs,
-batch size 16, classifier LR 1e-3, AdamW weight decay 0.1, scale 64, margin 0.4.
-It saves `weights/warmup/seed_0/checkpoint.pt`.
+This selects 2,080 visible images from the 4,160-image database and writes:
 
-Stage 2 starts from the matching seed's warm-up checkpoint. It trains the last
-Swin stage (`layers[-1]`), final normalization, embedding head, and classifier;
-earlier backbone layers stay frozen. BatchNorm running statistics remain fixed.
-Defaults: 20 epochs, batch size 8, backbone LR 1e-5, classifier LR 1e-4. The loss
-adds the backbone's router auxiliary loss to CosFace cross-entropy. These are
-initial partial fine-tuning settings, not claimed optimized results.
+| Partition | Subjects | Images | Layout and use |
+| --- | --- | ---: | --- |
+| World | 001–043 | 688 | `world/subjectID/`, ImageFolder training only |
+| Development | 044–087 | 704 | `dev/gallery/`, `dev/probe/`, model selection |
+| Test | 088–130 | 688 | `test/gallery/`, `test/probe/`, final evaluation |
 
-Both stages use two epochs of linear LR warm-up followed by linear decay. Edit
-the two config files to change settings. Stage 2 evaluates Dev after each epoch
-and saves the first checkpoint with the highest Dev Rank-1 to
-`weights/finetune/seed_0/best.pt`. Test images are never used for training or
-checkpoint selection. Configurations and epoch logs go to
-`results/<stage>/seed_<seed>/`.
+Each person contributes one frontal and 15 visible probes: cameras 1–5 at
+distances 1 = 4.2 m, 2 = 2.6 m and 3 = 1.0 m. Dev has 44 gallery images and
+660 probes; Test has 43 gallery images and 645 probes.
 
-For three runs, repeat both commands with seeds 0, 1, and 2. `--checkpoint PATH`
-overrides initialization, including for an existing Stage 1 checkpoint. Match
-the seed and World class mapping when continuing into Stage 2. Saved checkpoints
-contain backbone/classifier weights and run metadata; they initialize the next
-stage rather than resume an interrupted optimizer.
+The four-landmark similarity fit uses eyes, nose and mouth center, with an
+ArcFace-derived target scaled from 112 to 120. It uses a single Pillow bilinear
+warp, black padding and RGB PNGs. Exact settings live in the configuration;
+pre-existing metrics from another sampling implementation do not transfer.
 
-## Evaluate
+Inspect `data/prepared/preview/`, which covers predetermined World/Dev subjects,
+all cameras and distances. The source annotation origin is explicitly treated
+as zero-based; this is a working assumption, not a verified SCface standard.
+Resolve annotation-frame errors before training. Preparation records hashes,
+landmark residuals, outside landmarks and settings in `manifest.csv` and
+`preparation.json`. It refuses to overwrite an existing preparation.
 
-Run final evaluation on the held-out Test split after settings are fixed.
-`--split test` is also the default.
+## 4  Run the primary experiment
 
-```powershell
-# Pretrained baseline
-python evaluate.py --split test
+First run the regression checks in the installed environment:
 
-# Adapted model; stage and seed are read from its checkpoint
-python evaluate.py --checkpoint weights/finetune/seed_0/best.pt --split test
+```bash
+python -m unittest discover -s tests -v
 ```
 
-Evaluation ranks normalized probe and gallery embeddings by cosine similarity.
-It reports Rank-1 and Rank-5 overall and for each distance. It accepts the
-original backbone state dictionary and training checkpoints containing
-`state_dict_backbone`. The World classifier is unused during identification.
+Then run Stage 0 on Development, all three classifier warm-ups, all three
+partial adaptations, Dev-selected evaluations and matched benchmarks:
 
-Outputs:
-
-- `results/results.csv`: one row per seed and distance, plus mean/std rows for
-  seeded experiments. Standard deviation uses the sample definition for two or
-  more seeds and is zero for a single seed. Fixed pretrained baselines are
-  recorded once without seed summaries. Repeating an experiment/split/seed
-  replaces its rows; use `--experiment NAME` for a separate configuration.
-- `results/evaluations/<experiment>/<split>/<seed>/`: metrics JSON and all probe
-  predictions. Baselines use `fixed` in place of a seed directory.
-- `results/failure_cases/<experiment>/<split>/<seed>/`: up to three failed-match
-  panels per distance, ordered probe | correct gallery | predicted gallery.
-
-Efficiency includes total parameters, effective active parameters per token
-(`shared + 2/3 of expert parameters`), and mean batch-1 forward latency over
-20 iterations after five warm-ups. CUDA timing is synchronized. Latency includes
-embedding normalization and excludes image preparation, transfer, and matching.
-The active parameter figure is a per-token estimate, not FLOPs or a count of
-distinct parameters touched across an entire image.
-
-The checked-in results include the pretrained baseline and seed-0 fine-tuned
-Test evaluations, their predictions and failure images, and both stages'
-training configurations and epoch logs. Everything under `results/` is tracked
-except model checkpoint files. Datasets and weights remain local and ignored by
-Git.
-
-## Inference
-
-Use an already aligned 120 x 120 probe and a folder containing prepared gallery
-faces. For an example with the Dev gallery in PowerShell:
-
-```powershell
-New-Item -ItemType Directory -Force data/gallery | Out-Null
-Copy-Item data/aligned/dev/*/*_frontal.png data/gallery/
-python inference.py --probe data/aligned/dev/044/044_cam1_1.png --gallery data/gallery
+```bash
+python train.py --stage all --checkpoint weights/tinyface/model.pt --results results/primary --weights weights/primary
 ```
 
-Add `--checkpoint weights/finetune/seed_0/best.pt` for an adapted model or
-`--top-k 1` for only the best match. Gallery folders are searched recursively;
-include only gallery faces. Scores are cosine similarities, not probabilities.
-This is closed-set ranking without an unknown-person rejection threshold or a
-face detector. For custom images, align/crop faces before using them here.
+The command uses `configs/experiment.json`. Before warm-up it performs the
+memory preflight below. Every training, evaluation and timing job runs in a
+fresh Python process so completed GPU models/optimizers cannot accumulate
+across seeds. Activation checkpointing is enabled for partial/full adaptation;
+it trades recomputation time for fewer saved activations, without changing
+the trainable mask, batch size or stored checkpoint tensor layout.
 
-## Optional Docker setup
+To prepare missing data in the same
+process, append `--raw data/SCface_database`. To continue after interruption,
+repeat the same command with `--resume`. Resumption occurs at an epoch boundary;
+data bytes, configuration, initialization, code and runtime must match. Complete
+evaluations are reused only when their identities and saved artifacts match.
 
-Use Docker Desktop with the WSL 2 backend and Linux containers on Windows, or
-Docker with NVIDIA GPU support on Linux. No local Python installation is needed
-for this option. The image provides PyTorch 2.7.1 and CUDA 12.8.
+| Stage | Epochs | LR warm-up | Peak LR | Batch | Precision |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Classifier warm-up | 10 | 2 epochs | 1e-3 | 16 | FP32 |
+| Partial fine-tuning | 15 | 1 epoch | 1e-5 | 8 | FP16 AMP, FP32 router and CosFace |
+
+Both use AdamW and horizontal flips with probability 0.5. Stage 2 uses
+polynomial decay with power 1, gradient norm clipping at 5 and the inherited
+router auxiliary multiplier 10. The classifier uses scale 64 and margin 0.4.
+The backbone stays in evaluation mode during Stage 1. In Stage 2, all MoE
+experts/routers, normalization affine parameters, the final Swin stage and the
+embedding head train. BatchNorm running statistics stay fixed. Checkpoint
+selection uses overall Dev Rank-1, earliest exact tie. Stage 1 itself is not a
+separate model for identification of unseen people.
+
+Warm up separately for seeds 0, 1 and 2: each seed starts with a fresh CosFace
+head, its own shuffled batches and flips, and then its matching fine-tuning
+run. This interprets "repeat adaptation with three random seeds" as repeating
+the complete two-stage adaptation. A single shared warm-up would instead
+measure variation conditional on one classifier. The optional full branch
+shares its seed's warmed classifier with the partial branch for a paired
+initialization. Zero-shot inference has no classifier warm-up.
+
+After all settings and optional comparisons are fixed, run the final action:
+
+```bash
+python evaluate.py --final --results results/primary --prepared data/prepared
+```
+
+This evaluates the fixed baseline and each Dev-selected adapted checkpoint
+once, reusing completed matching evaluations if repeated. It writes the final
+`report.md`, predictions, embeddings, routing, failures and SVG training plots.
+It never trains on Test or selects a checkpoint using Test results.
+
+### Validation curves, including an unfinished run
+
+Development is the validation set. Every new training epoch records
+`dev_rank1_percent`, `dev_rank5_percent` and `dev_retrieval_loss` alongside
+training total loss, CosFace loss, router auxiliary loss and World classifier
+accuracy in `results/primary/runs/STAGE/seed_N/training.csv`.
+
+```bash
+python evaluate.py --curves --results results/primary
+```
+
+Open `results/primary/curves.html`. Individual SVGs are in
+`results/primary/plots/`. Rerun this command and refresh the page for a new
+snapshot; it works after the first epoch, before training completes, without
+loading weights or reading Test images. An unfinished last CSV line is ignored.
+Use `--output results/progress_snapshot` to save the page/plots elsewhere.
+
+Validation loss is the mean negative log softmax probability of the correct
+Development gallery identity, using cosine similarities divided by the fixed
+temperature in `validation.retrieval_temperature` (default 0.1). No CosFace
+margin is applied. It is a diagnostic retrieval loss, not the World CosFace
+training objective; compare their trends separately. Validation accuracy is
+gallery–probe Rank-1/Rank-5, whereas training accuracy is World classification.
+Selection still uses Dev Rank-1, earliest exact tie.
+
+Stage 1 freezes the embedding model, so its Dev metrics are measured once and
+repeated across epochs. The diagnostic pass preserves training RNG state.
+Partial/full training measures Dev after each epoch, in evaluation mode with
+no gradient updates and no training augmentation.
+
+The previous release already logged Dev Rank-1/Rank-5 for partial/full
+fine-tuning. Its logs can be plotted with `--curves`, but missing historical
+losses cannot be recovered from CSVs. See "Cumulative update and restart"
+below before replacing files. Changed code/configuration cannot directly
+resume an old adaptation run; completed original warm-ups have an explicit
+verified import path.
+
+For an already fixed plan, `--final-test` on `train.py --stage all` performs
+this final action automatically after every Development selection.
+
+## 5  Include the optional comparisons
+
+Prefer declaring optional branches before the final Test suite. Download BRIAR:
+
+```bash
+python preprocess.py --download briar
+```
+
+Run a fresh suite containing the primary comparison, full fine-tuning and
+BRIAR zero-shot:
+
+```bash
+python train.py --stage all --include-full --briar-checkpoint weights/briar/model.pt --results results/with_optional --weights weights/with_optional
+python evaluate.py --final --results results/with_optional
+```
+
+Full fine-tuning starts from each seed's matching Stage 1 handoff, trains for
+five epochs at LR 5e-6 with batch 8, AMP and one warm-up epoch, and selects on
+Dev. BRIAR is a fixed zero-shot baseline. Both are secondary analyses. The
+five-versus-fifteen-epoch comparison does not isolate trainable scope alone.
+
+If you have already examined the primary Test results, describe subsequently
+added comparisons as later secondary analyses. A new output directory does
+not make the same subjects unseen again.
+
+## Individual commands and inference
+
+```bash
+python evaluate.py --checkpoint weights/tinyface/model.pt --split dev --output results/manual/zero_shot
+python train.py --stage warmup --seed 0 --results results/manual --weights weights/manual
+python train.py --stage partial --seed 0 --results results/manual --weights weights/manual
+python evaluate.py --checkpoint weights/manual/partial/seed_0/best.pt --split dev --output results/manual/partial_seed_0
+python evaluate.py --benchmark --checkpoint weights/manual/partial/seed_0/best.pt --output results/manual/benchmark.json
+```
+
+Repeat the two individual training commands for seeds 1 and 2 if using the
+manual route. The complete route assembles the frozen final suite and report
+automatically; use it for the submitted experiment.
+
+One reproducible identification command after preparation and download:
+
+```bash
+python inference.py --checkpoint weights/tinyface/model.pt --prepared data/prepared --probe dev/probe/044_cam1_1.png --gallery-split dev
+```
+
+For an adapted model, replace the checkpoint with
+`weights/primary/partial/seed_0/best.pt`. For a custom folder of aligned gallery
+faces, use `--gallery PATH` instead of `--gallery-split`. Filenames begin with
+the identity and contain one gallery image per identity. Add `--top-k 1` for
+the nearest match. The output contains cosine scores, not calibrated
+probabilities. This is closed-set ranking without a detector or an unknown
+identity rejection threshold. Custom inputs must already be aligned to 120×120.
+
+Raw `model.pt` backbone dictionaries load directly. Optional conversion:
+
+```bash
+python preprocess.py --convert-checkpoint weights/tinyface/model.pt --output weights/tinyface/checkpoint_gpu_0.pt
+```
+
+Conversion wraps unchanged tensors under `state_dict_backbone` and verifies a
+tensor fingerprint. It does not create a trained classifier or optimizer state.
+Stage 1 handoffs store a small classifier and a hash-checked relative reference
+to the frozen source backbone. Keep that source file available. Stage 2
+`best.pt` files contain their complete backbones and load independently.
+
+## Memory checks and CUDA out of memory
+
+The required broad partial policy trains 414,158,112 backbone parameters.
+Its approximate FP32 parameter-memory floor, in bytes, is
+`4 * (backbone + classifier) + 12 * (trainable_backbone + classifier)`:
+weights, gradients, and AdamW's two moments. This excludes activations,
+temporary buffers, small model buffers, allocator fragmentation and CUDA or
+display overhead. AMP does not turn FP32 model weights and AdamW moments into
+FP16. Token-level top-2 routing does not unload unused experts from VRAM.
+
+Takes around 8718MiB (full training), 7824MiB (partial fine-tune)
+
+| Available VRAM budget | Required partial policy | Full-model option |
+| --- | --- | --- |
+| 4 or 6 GiB | Below the 6.36 GiB parameter-memory floor; reject | Below the 6.91 GiB floor; reject |
+| 8 GiB | Tight; actual free VRAM, activations and workspace determine fit | Tighter; measured probe required |
+| 12 GiB | Measured probe required; capacity is not a guarantee | Measured probe required |
+
+The card's nominal capacity is not its free capacity. The automatic preflight
+uses actual free VRAM and the configured 0.5 GiB safety headroom. It checks all
+requested stages before classifier warm-up, and writes
+`results/primary/memory_preflight.json`. It initializes all trainable AdamW
+states at LR zero, exercises two World training batches and an FP32 forward
+at the validation batch size, and discards the model. No trained checkpoint
+is saved and TinyFace weights are unchanged. Peak allocated/reserved VRAM,
+input indices, state count, AMP skips and hardware are saved. A failed or
+low-headroom check stops the run. Routing can vary across batches, so passing
+a short probe cannot guarantee every later peak.
+
+For a standalone measured check, after download and preparation:
+
+```bash
+python train.py --preflight --stage partial --output results/memory_check.json
+```
+
+To include all stages and the optional full policy:
+
+```bash
+python train.py --preflight --include-full --output results/memory_check.json
+```
+
+For arithmetic estimates only, including on a CPU environment:
+
+```bash
+python train.py --preflight --estimate-only --memory-budget-gib 8 --device cpu
+```
+
+Estimates do not load weights or data and never claim a successful GPU test.
+The complete experiment always runs its measured check. Individual manual
+training commands should be preceded by the standalone check.
+
+If CUDA still reports OOM, the error now preserves the traceback. Inspect
+the failing phase, its memory report and `memory_before_model` in the run
+configuration. Close unrelated GPU jobs and restart the failed Python process.
+GPU jobs are isolated and unused allocator blocks are released; neither
+`empty_cache()` nor allocator settings can free tensors still in use.
+
+For fragmentation, set this before launching Python on Linux:
+
+```bash
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+```
+
+PowerShell equivalent:
 
 ```powershell
+$env:PYTORCH_CUDA_ALLOC_CONF="expandable_segments:True"
+```
+
+This experimental allocator option depends on platform support; remove it if
+PyTorch reports it unsupported. It can help fragmented allocations, not the
+parameter-memory floor. The setting is recorded with the environment. Keep
+`foreach=false`, AMP and activation checkpointing for the default recipe.
+If that still fails, use a larger GPU or an explicitly documented alternative.
+Reducing batch size cannot remove AdamW's persistent state. Microbatches plus
+gradient accumulation also change the batch statistics of this router's
+load-balancing loss, so they are not silently substituted for batch 8.
+The available `partial_scope=final_stage` is a different secondary experiment,
+not the default task interpretation. No automatic batch or scope change occurs.
+
+References: [PyTorch CUDA memory](https://docs.pytorch.org/docs/2.7/notes/cuda.html#memory-management),
+[AdamW foreach](https://docs.pytorch.org/docs/2.7/generated/torch.optim.AdamW.html),
+and [activation checkpointing](https://docs.pytorch.org/docs/2.7/checkpoint.html).
+
+## Cumulative update and restart
+
+This archive includes both the validation update and memory fixes; no earlier
+update archive is needed. Stop the old Python job before replacing source.
+Merge this source archive into the existing repository, preserving `data/`,
+`weights/`, `results/` and `.venv/`. Those directories contain no experiment
+data in the archive, so merging does not require replacing their contents.
+
+Relative to the first combined release, replace `train.py`, `evaluate.py`,
+`common.py`, `backbones/swin_moe.py`, `configs/experiment.json`,
+`tests/test_pipeline.py`, `README.md` and `METHOD.md`; add `ASSUMPTIONS.md`.
+Remove the obsolete `UPDATING.md` if it exists. All instructions now live here.
+The remaining source, dependency, Docker and license files can be copied
+unchanged from this cumulative archive. No uv resync or data realignment is
+needed when your existing locked environment and prepared data already work.
+
+For example, from the existing repository on Linux, using an archive saved
+in `~/Downloads/`:
+
+```bash
+unzip -o ~/Downloads/facemoe_scface_combined.zip -d ../facemoe_update
+cp -a ../facemoe_update/facemoe_scface/. .
+rm -f UPDATING.md
+```
+
+On Windows, extract elsewhere and merge/replace the listed source files;
+preserve existing data, weights, results and environment directories.
+
+Recommended restart after an OOM in the first combined release: keep the old
+completed warm-ups and restart every partial fine-tuning seed in new output
+directories. The following imports completed warm-ups from the old default
+paths, and trains any seed whose completed warm-up does not exist:
+
+```bash
+python train.py --stage all --checkpoint weights/tinyface/model.pt --prepared data/prepared --results results/recovered --weights weights/recovered --reuse-warmups weights/primary --warmup-history results/primary
+```
+
+Adjust the two old roots if your failed run used other paths. Import is
+limited to the first combined release and its validation-only update. It
+checks the seed, ten completed epochs, original checkpoint hash, exact
+prepared-data identity, World labels, warm-up hyperparameters, architecture,
+frozen backbone tensors and classifier shape/dtype. Imported logs retain
+their measured training values; their flat Dev metrics reuse the newly
+measured identical zero-shot backbone. Original context and environment are
+preserved as import provenance. Earlier partially trained backbones and
+optimizer states are never imported. If validation fails, restore the matching
+files or omit both import flags and train fresh warm-ups.
+
+To start completely fresh, omit `--reuse-warmups` and `--warmup-history` and
+still use new empty results/weights roots. Do not use the old adapted `last.pt`
+as the TinyFace initialization and do not force old hashes to match.
+
+For the primary and both optional comparisons in one recovered suite:
+
+```bash
+python train.py --stage all --include-full --briar-checkpoint weights/briar/model.pt --checkpoint weights/tinyface/model.pt --results results/recovered_optional --weights weights/recovered_optional --reuse-warmups weights/primary --warmup-history results/primary
+```
+
+Use a second terminal for progress; run the final command only after all Dev
+choices are complete:
+
+```bash
+python evaluate.py --curves --results results/recovered
+python evaluate.py --final --results results/recovered
+```
+
+If the optional full policy fails its memory check, omit `--include-full`
+for a primary-only suite in a different empty output directory, or run that
+secondary analysis on a larger GPU. A failed full-policy probe does not show
+that the primary partial policy is infeasible.
+
+Use `results/recovered_optional` instead for that suite. Keep the same allocator
+environment, configuration and code when resuming: repeat the exact new
+training command, including import flags if originally used, with `--resume`.
+If you change the allocator setting or configuration after a failed check,
+use another empty output directory for that changed run.
+Completed stages are reused; an unfinished stage restarts from its last saved
+epoch. An atomic-save `.tmp` file is not a resume checkpoint.
+
+Nothing must be deleted to restart. Keep `data/`, `weights/tinyface/`, optional
+`weights/briar/`, old `weights/primary/warmup/` and matching
+`results/primary/runs/warmup/` until import succeeds. To reclaim disk later,
+the abandoned run's `weights/primary/partial/`, optional `weights/primary/full/`
+and incomplete `.tmp` files can be removed if you no longer need them. Do not
+delete the entire `weights/` directory. Old Stage 2 runs are not mixed into the
+new three-seed mean. Retain any earlier Test-access history in the report.
+
+## Outputs and reporting
+
+| Location | Contents |
+| --- | --- |
+| `results/primary/experiment.json` | Fixed configuration, source/data/runtime identities and selected model list |
+| `results/primary/configuration.json` | Exact configuration passed to isolated jobs |
+| `results/primary/memory_preflight.json` | Memory floors, measured probes, hardware and headroom checks |
+| `results/primary/runs/STAGE/seed_N/` | Effective configuration, environment, epoch log and trainable tensor names |
+| `weights/primary/STAGE/seed_N/` | Selected checkpoint and resumable last checkpoint |
+| `results/primary/dev/MODEL/`, `test/MODEL/` | Metrics, every probe prediction, ordered normalized embeddings, routing and failure panels |
+| `results/primary/benchmarks/` | Total/active counts, image expert union, batch-1 latency samples and exact inputs |
+| `results/primary/plots/` | SVG losses, World accuracy, LR, Development curves and spatial routing maps |
+| `results/primary/curves.html` | Training/validation curves from saved epochs, including unfinished runs |
+| `results/primary/report_dev.md` | Development results, for selecting the fixed method |
+| `results/primary/report.md` | Final recognition, selection, efficiency, routing and failure summary |
+
+Regenerate reports without checkpoints or new inference:
+
+```bash
+python evaluate.py --report --results results/primary
+```
+
+Report Rank-1 and Rank-5 overall and per distance, individual seeds, mean and
+sample SD. The fixed baseline has no adaptation-seed SD. Latency measures FP32
+batch-1 forward plus normalization on declared multi-subject Dev inputs,
+excluding decoding, alignment, transfer and matching. Active per-token count,
+stored parameters, training parameters and image expert union are distinct.
+
+Small result files are trackable in Git; large embeddings and failure PNGs
+are ignored. Submit those outputs and trained checkpoint retrieval links as
+separate experiment deliverables. No old repository's accuracy results have
+been copied into the new `results/` directory.
+
+## Docker alternative
+
+Docker with NVIDIA container support can replace local uv setup:
+
+```bash
 docker compose -f docker/compose.yaml build
-docker compose -f docker/compose.yaml run --rm facemoe python preprocess.py --download weights
+docker compose -f docker/compose.yaml run --rm facemoe python preprocess.py --download tinyface
 docker compose -f docker/compose.yaml run --rm facemoe python preprocess.py --download data
 docker compose -f docker/compose.yaml run --rm facemoe python preprocess.py
-docker compose -f docker/compose.yaml run --rm facemoe python train.py --stage warmup --seed 0
-docker compose -f docker/compose.yaml run --rm facemoe python train.py --stage finetune --seed 0
-docker compose -f docker/compose.yaml run --rm facemoe python evaluate.py --split test
+docker compose -f docker/compose.yaml run --rm facemoe python train.py --stage all
+docker compose -f docker/compose.yaml run --rm facemoe python evaluate.py --final
 ```
 
-Any Python command above can use this same Compose prefix. The project is mounted
-at `/workspace`, so data, checkpoints, and outputs persist on the host. The image
-uses this repository's `backbones/` directly; it does not clone FaceMoE or depend
-on `.vendor/` or a custom `PYTHONPATH`.
+Any optional/manual command above can use the same Compose prefix. The source,
+data, weights and results are mounted from the host. The container environment
+lives in `/opt/venv`, so a host `.venv` does not replace it. The Python base image
+and uv version are declared in `docker/Dockerfile`; record the built image ID
+or digest with the experiment if distributing the environment.
 
-## Source and license
+The custom backbone is adapted from Kartik-3004/FaceMoE; its original MIT
+notice remains in `backbones/LICENSE`. Checkpoints and SCface retain their
+separate distribution terms and are not bundled. See
+[ASSUMPTIONS.md](ASSUMPTIONS.md) for the independent choices and references.
+`METHOD.md` retains development provenance and can be removed before publication.
 
-`backbones/` is copied unchanged from [FaceMoE](https://github.com/Kartik-3004/FaceMoE)
-revision `f0972d487ed4fe20bce701840e4a3ee2da2f4c4e`. The pretrained checkpoint is
-pinned to Hugging Face revision `17296be68de1cba76da667cb3a158494c780edb8`.
-Checkpoint SHA-256:
-`af218f8c5fe78f5c884a4c2ef22276261303797b6aea6f518d83f5e8f5dd6014`.
-The original MIT license and copyright notice are retained in `LICENSE` and
-`backbones/LICENSE`. Dataset and pretrained-weight terms come from their sources.
+The build workspace ran the dependency-light regression checks and syntax/
+lock checks. PyTorch installation was blocked by HTTP 403, so Torch-specific
+checks, public-checkpoint inference, GPU memory probes and Docker execution
+were not run here. Run the supplied tests and measured preflight in the locked
+environment before reporting successful hardware reproduction. No measured
+VRAM reduction or new SCface accuracy is claimed by this source archive.

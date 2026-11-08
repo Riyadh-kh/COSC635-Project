@@ -3,7 +3,9 @@ services:
     build:
       context: ..
       dockerfile: docker/Dockerfile
-    image: facemoe-scface:latest
+      args:
+        TORCH_EXTRA: cu128
     gpus: all
     volumes:
       - ..:/workspace
+    working_dir: /workspace

@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="370" viewBox="0 0 900 370" role="img"><title>partial: Dev validation retrieval loss</title>
+<rect width="900" height="370" fill="white"/>
+<text x="70" y="30" font-family="sans-serif" font-size="19">partial: Dev validation retrieval loss</text>
+<path d="M70 305.00H670" stroke="#ddd"/>
+<text x="62" y="309.00" text-anchor="end" font-family="sans-serif" font-size="11">0.455</text>
+<path d="M70 247.50H670" stroke="#ddd"/>
+<text x="62" y="251.50" text-anchor="end" font-family="sans-serif" font-size="11">0.512</text>
+<path d="M70 190.00H670" stroke="#ddd"/>
+<text x="62" y="194.00" text-anchor="end" font-family="sans-serif" font-size="11">0.569</text>
+<path d="M70 132.50H670" stroke="#ddd"/>
+<text x="62" y="136.50" text-anchor="end" font-family="sans-serif" font-size="11">0.627</text>
+<path d="M70 75.00H670" stroke="#ddd"/>
+<text x="62" y="79.00" text-anchor="end" font-family="sans-serif" font-size="11">0.684</text>
+<text x="70.00" y="325" text-anchor="middle" font-family="sans-serif" font-size="12">1</text>
+<text x="370.00" y="325" text-anchor="middle" font-family="sans-serif" font-size="12">8</text>
+<text x="670.00" y="325" text-anchor="middle" font-family="sans-serif" font-size="12">15</text>
+<polyline points="70.00,101.90 112.86,176.97 155.71,219.51 198.57,238.79 241.43,244.53 284.29,248.66 327.14,258.47 370.00,270.10 412.86,277.36 455.71,277.44 498.57,279.48 541.43,282.58 584.29,284.79 627.14,285.56 670.00,286.16" fill="none" stroke="#163d60" stroke-width="2"/>
+<text x="700" y="80" fill="#163d60" font-family="sans-serif" font-size="12">seed 0</text>
+<circle cx="70.00" cy="101.90" r="3" fill="#163d60"/>
+<circle cx="112.86" cy="176.97" r="3" fill="#163d60"/>
+<circle cx="155.71" cy="219.51" r="3" fill="#163d60"/>
+<circle cx="198.57" cy="238.79" r="3" fill="#163d60"/>
+<circle cx="241.43" cy="244.53" r="3" fill="#163d60"/>
+<circle cx="284.29" cy="248.66" r="3" fill="#163d60"/>
+<circle cx="327.14" cy="258.47" r="3" fill="#163d60"/>
+<circle cx="370.00" cy="270.10" r="3" fill="#163d60"/>
+<circle cx="412.86" cy="277.36" r="3" fill="#163d60"/>
+<circle cx="455.71" cy="277.44" r="3" fill="#163d60"/>
+<circle cx="498.57" cy="279.48" r="3" fill="#163d60"/>
+<circle cx="541.43" cy="282.58" r="3" fill="#163d60"/>
+<circle cx="584.29" cy="284.79" r="3" fill="#163d60"/>
+<circle cx="627.14" cy="285.56" r="3" fill="#163d60"/>
+<circle cx="670.00" cy="286.16" r="3" fill="#163d60"/>
+<polyline points="70.00,90.86 112.86,167.26 155.71,218.01 198.57,233.79 241.43,245.72 284.29,255.56 327.14,265.65 370.00,269.98 412.86,278.28 455.71,280.97 498.57,281.73 541.43,282.35 584.29,284.85 627.14,287.00 670.00,287.42" fill="none" stroke="#157c84" stroke-width="2"/>
+<text x="700" y="100" fill="#157c84" font-family="sans-serif" font-size="12">seed 1</text>
+<circle cx="70.00" cy="90.86" r="3" fill="#157c84"/>
+<circle cx="112.86" cy="167.26" r="3" fill="#157c84"/>
+<circle cx="155.71" cy="218.01" r="3" fill="#157c84"/>
+<circle cx="198.57" cy="233.79" r="3" fill="#157c84"/>
+<circle cx="241.43" cy="245.72" r="3" fill="#157c84"/>
+<circle cx="284.29" cy="255.56" r="3" fill="#157c84"/>
+<circle cx="327.14" cy="265.65" r="3" fill="#157c84"/>
+<circle cx="370.00" cy="269.98" r="3" fill="#157c84"/>
+<circle cx="412.86" cy="278.28" r="3" fill="#157c84"/>
+<circle cx="455.71" cy="280.97" r="3" fill="#157c84"/>
+<circle cx="498.57" cy="281.73" r="3" fill="#157c84"/>
+<circle cx="541.43" cy="282.35" r="3" fill="#157c84"/>
+<circle cx="584.29" cy="284.85" r="3" fill="#157c84"/>
+<circle cx="627.14" cy="287.00" r="3" fill="#157c84"/>
+<circle cx="670.00" cy="287.42" r="3" fill="#157c84"/>
+<polyline points="70.00,97.55 112.86,179.79 155.71,204.62 198.57,225.60 241.43,241.73 284.29,255.92 327.14,261.78 370.00,265.39 412.86,271.48 455.71,277.07 498.57,282.50 541.43,285.80 584.29,287.70 627.14,288.42 670.00,289.14" fill="none" stroke="#b86419" stroke-width="2"/>
+<text x="700" y="120" fill="#b86419" font-family="sans-serif" font-size="12">seed 2</text>
+<circle cx="70.00" cy="97.55" r="3" fill="#b86419"/>
+<circle cx="112.86" cy="179.79" r="3" fill="#b86419"/>
+<circle cx="155.71" cy="204.62" r="3" fill="#b86419"/>
+<circle cx="198.57" cy="225.60" r="3" fill="#b86419"/>
+<circle cx="241.43" cy="241.73" r="3" fill="#b86419"/>
+<circle cx="284.29" cy="255.92" r="3" fill="#b86419"/>
+<circle cx="327.14" cy="261.78" r="3" fill="#b86419"/>
+<circle cx="370.00" cy="265.39" r="3" fill="#b86419"/>
+<circle cx="412.86" cy="271.48" r="3" fill="#b86419"/>
+<circle cx="455.71" cy="277.07" r="3" fill="#b86419"/>
+<circle cx="498.57" cy="282.50" r="3" fill="#b86419"/>
+<circle cx="541.43" cy="285.80" r="3" fill="#b86419"/>
+<circle cx="584.29" cy="287.70" r="3" fill="#b86419"/>
+<circle cx="627.14" cy="288.42" r="3" fill="#b86419"/>
+<circle cx="670.00" cy="289.14" r="3" fill="#b86419"/>
+<path d="M70 75V305H670" fill="none" stroke="black"/>
+<text x="360" y="351" font-family="sans-serif" font-size="12">Epoch</text>
+<text x="16" y="190" transform="rotate(-90 16 190)" text-anchor="middle" font-family="sans-serif" font-size="12">Dev validation retrieval loss</text>
+</svg>
