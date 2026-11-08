@@ -1,0 +1,353 @@
+{
+  "configuration": {
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "alignment": {
+      "coordinate_origin": 0,
+      "template_112": [
+        [
+          38.2946,
+          51.6963
+        ],
+        [
+          73.5318,
+          51.5014
+        ],
+        [
+          56.0252,
+          71.7366
+        ],
+        [
+          56.1396,
+          92.2848
+        ]
+      ],
+      "image_size": 120,
+      "interpolation": "bilinear",
+      "border": "black"
+    },
+    "training": {
+      "optimizer": "AdamW",
+      "weight_decay": 0.1,
+      "betas": [
+        0.9,
+        0.999
+      ],
+      "eps": 1e-08,
+      "poly_power": 1.0,
+      "clip_grad_norm": 5.0,
+      "cosface_scale": 64.0,
+      "cosface_margin": 0.4,
+      "horizontal_flip_probability": 0.5,
+      "partial_scope": "all_moe",
+      "freeze_batchnorm_statistics": true,
+      "num_workers": 0,
+      "drop_last": false,
+      "adamw_foreach": false,
+      "activation_checkpointing": true,
+      "grad_scaler": {
+        "init_scale": 65536.0,
+        "growth_factor": 2.0,
+        "backoff_factor": 0.5,
+        "growth_interval": 2000
+      }
+    },
+    "stages": {
+      "warmup": {
+        "epochs": 10,
+        "warmup_epochs": 2,
+        "batch_size": 16,
+        "lr": 0.001,
+        "amp": false,
+        "aux_multiplier": 0.0
+      },
+      "partial": {
+        "epochs": 15,
+        "warmup_epochs": 1,
+        "batch_size": 8,
+        "lr": 1e-05,
+        "amp": true,
+        "aux_multiplier": 10.0
+      },
+      "full": {
+        "epochs": 5,
+        "warmup_epochs": 1,
+        "batch_size": 8,
+        "lr": 5e-06,
+        "amp": true,
+        "aux_multiplier": 10.0
+      }
+    },
+    "evaluation": {
+      "batch_size": 8,
+      "precision": "fp32",
+      "flip_test": false,
+      "tie_rule": "ascending_subject_id"
+    },
+    "validation": {
+      "retrieval_temperature": 0.1
+    },
+    "memory": {
+      "headroom_gib": 0.5,
+      "probe_batches": 2
+    },
+    "benchmark": {
+      "warmup": 20,
+      "iterations": 100,
+      "subjects": [
+        44,
+        54,
+        65,
+        76,
+        87
+      ]
+    },
+    "selection": {
+      "metric": "dev_overall_rank1",
+      "ties": "earliest_epoch"
+    },
+    "execution": {
+      "deterministic": true,
+      "tf32": false
+    }
+  },
+  "source_id": "1f10b56850b503fb511fa95cf90f3ed279f7955369ea7d6770716ba84fb94af8",
+  "dataset_id": "8071384af99e9c6e1165be38a04a78278d0d03615ecb3026562bb4ea9e5ec686",
+  "checkpoint_sha256": "af218f8c5fe78f5c884a4c2ef22276261303797b6aea6f518d83f5e8f5dd6014",
+  "environment": {
+    "python": "3.12.13",
+    "platform": "Linux-6.18.60-1-lts-x86_64-with-glibc2.44",
+    "cpu": "11th Gen Intel(R) Core(TM) i9-11900K @ 3.50GHz",
+    "cpu_count": 16,
+    "ram_gib": 62.69,
+    "torch": "2.7.1+cu128",
+    "torchvision": "0.22.1+cu128",
+    "numpy": "1.26.4",
+    "pillow": "10.4.0",
+    "cuda_build": "12.8",
+    "torch_threads": 8,
+    "torch_interop_threads": 8,
+    "cuda_allocator_config": "default",
+    "gpu": "NVIDIA GeForce RTX 3080 Ti",
+    "gpu_memory_gib": 11.68,
+    "compute_capability": [
+      8,
+      6
+    ],
+    "driver": "615.78.08"
+  },
+  "estimate_only": false,
+  "scope": "FP32 weights/gradients/AdamW moments; probe includes zero-LR state initialization, World backward passes and FP32 validation-batch forward",
+  "stages": {
+    "warmup": {
+      "parameters": {
+        "total_parameters": 463981776,
+        "expert_parameters": 375393024,
+        "effective_active_parameters_per_token": 338850768,
+        "trainable_backbone_parameters": 0
+      },
+      "weights_gib": 1.72854882478714,
+      "gradients_and_moments_gib": 0.0002460479736328125,
+      "persistent_floor_gib": 1.7287948727607727,
+      "before": {
+        "pid": 69987,
+        "total_gib": 11.68292236328125,
+        "free_gib": 10.52410888671875,
+        "allocated_gib": 0.0,
+        "reserved_gib": 0.0,
+        "peak_allocated_gib": 0.0,
+        "peak_reserved_gib": 0.0
+      },
+      "available_gib": 10.52410888671875,
+      "capacity": "probe_required",
+      "probe": {
+        "memory": {
+          "pid": 69987,
+          "total_gib": 11.68292236328125,
+          "free_gib": 8.28387451171875,
+          "allocated_gib": 1.7974896430969238,
+          "reserved_gib": 2.12890625,
+          "peak_allocated_gib": 1.961155891418457,
+          "peak_reserved_gib": 2.12890625
+        },
+        "world_indices": [
+          572,
+          217,
+          387,
+          368,
+          623,
+          548,
+          395,
+          458,
+          65,
+          560,
+          159,
+          403,
+          132,
+          187,
+          136,
+          155,
+          328,
+          555,
+          102,
+          652,
+          522,
+          226,
+          273,
+          242,
+          304,
+          333,
+          643,
+          243,
+          37,
+          95,
+          409,
+          508
+        ],
+        "optimizer_state_parameters": 1,
+        "amp_skipped_updates": 0
+      },
+      "after_cleanup": {
+        "pid": 69987,
+        "total_gib": 11.68292236328125,
+        "free_gib": 10.34442138671875,
+        "allocated_gib": 0.0625,
+        "reserved_gib": 0.068359375,
+        "peak_allocated_gib": 1.961155891418457,
+        "peak_reserved_gib": 2.12890625
+      },
+      "remaining_headroom_gib": 8.39520263671875
+    },
+    "partial": {
+      "parameters": {
+        "total_parameters": 463981776,
+        "expert_parameters": 375393024,
+        "effective_active_parameters_per_token": 338850768,
+        "trainable_backbone_parameters": 414158112
+      },
+      "weights_gib": 1.72854882478714,
+      "gradients_and_moments_gib": 4.628823637962341,
+      "persistent_floor_gib": 6.357372462749481,
+      "before": {
+        "pid": 69987,
+        "total_gib": 11.68292236328125,
+        "free_gib": 10.34442138671875,
+        "allocated_gib": 0.0625,
+        "reserved_gib": 0.068359375,
+        "peak_allocated_gib": 1.961155891418457,
+        "peak_reserved_gib": 2.12890625
+      },
+      "available_gib": 10.34442138671875,
+      "capacity": "probe_required",
+      "probe": {
+        "memory": {
+          "pid": 69987,
+          "total_gib": 11.68292236328125,
+          "free_gib": 3.15106201171875,
+          "allocated_gib": 4.8885817527771,
+          "reserved_gib": 7.25390625,
+          "peak_allocated_gib": 6.637920379638672,
+          "peak_reserved_gib": 7.25390625
+        },
+        "world_indices": [
+          572,
+          217,
+          387,
+          368,
+          623,
+          548,
+          395,
+          458,
+          65,
+          560,
+          159,
+          403,
+          132,
+          187,
+          136,
+          155
+        ],
+        "optimizer_state_parameters": 399,
+        "amp_skipped_updates": 1
+      },
+      "after_cleanup": {
+        "pid": 69987,
+        "total_gib": 11.68292236328125,
+        "free_gib": 10.33660888671875,
+        "allocated_gib": 0.0625,
+        "reserved_gib": 0.068359375,
+        "peak_allocated_gib": 6.637920379638672,
+        "peak_reserved_gib": 7.25390625
+      },
+      "remaining_headroom_gib": 3.15887451171875
+    },
+    "full": {
+      "parameters": {
+        "total_parameters": 463981776,
+        "expert_parameters": 375393024,
+        "effective_active_parameters_per_token": 338850768,
+        "trainable_backbone_parameters": 463981776
+      },
+      "weights_gib": 1.72854882478714,
+      "gradients_and_moments_gib": 5.18564647436142,
+      "persistent_floor_gib": 6.91419529914856,
+      "before": {
+        "pid": 69987,
+        "total_gib": 11.68292236328125,
+        "free_gib": 10.33660888671875,
+        "allocated_gib": 0.0625,
+        "reserved_gib": 0.068359375,
+        "peak_allocated_gib": 6.637920379638672,
+        "peak_reserved_gib": 7.25390625
+      },
+      "available_gib": 10.33660888671875,
+      "capacity": "probe_required",
+      "probe": {
+        "memory": {
+          "pid": 69987,
+          "total_gib": 11.68292236328125,
+          "free_gib": 2.44989013671875,
+          "allocated_gib": 5.2610344886779785,
+          "reserved_gib": 7.953125,
+          "peak_allocated_gib": 7.640028476715088,
+          "peak_reserved_gib": 7.953125
+        },
+        "world_indices": [
+          572,
+          217,
+          387,
+          368,
+          623,
+          548,
+          395,
+          458,
+          65,
+          560,
+          159,
+          403,
+          132,
+          187,
+          136,
+          155
+        ],
+        "optimizer_state_parameters": 504,
+        "amp_skipped_updates": 2
+      },
+      "after_cleanup": {
+        "pid": 69987,
+        "total_gib": 11.68292236328125,
+        "free_gib": 10.33465576171875,
+        "allocated_gib": 0.0625,
+        "reserved_gib": 0.068359375,
+        "peak_allocated_gib": 7.640028476715088,
+        "peak_reserved_gib": 7.953125
+      },
+      "remaining_headroom_gib": 2.45184326171875
+    }
+  },
+  "passed": true,
+  "note": "A short measured probe reduces late failures but cannot guarantee the peak for every routed batch. Static estimates are never a fit guarantee."
+}

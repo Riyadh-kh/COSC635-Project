@@ -1,0 +1,78 @@
+{
+  "experiment": "zero_shot",
+  "seed": null,
+  "split": "dev",
+  "selected_epoch": null,
+  "metrics": {
+    "overall": {
+      "probes": 660,
+      "rank1_percent": 99.24242424242425,
+      "rank5_percent": 100.0,
+      "retrieval_loss": 0.8445438626764505
+    },
+    "distance_1": {
+      "probes": 220,
+      "rank1_percent": 97.72727272727273,
+      "rank5_percent": 100.0,
+      "retrieval_loss": 1.6601126447907648
+    },
+    "distance_2": {
+      "probes": 220,
+      "rank1_percent": 100.0,
+      "rank5_percent": 100.0,
+      "retrieval_loss": 0.6119608314321087
+    },
+    "distance_3": {
+      "probes": 220,
+      "rank1_percent": 100.0,
+      "rank5_percent": 100.0,
+      "retrieval_loss": 0.26155811180647864
+    }
+  },
+  "gallery_images": 44,
+  "identity": {
+    "checkpoint_sha256": "af218f8c5fe78f5c884a4c2ef22276261303797b6aea6f518d83f5e8f5dd6014",
+    "dataset_id": "8071384af99e9c6e1165be38a04a78278d0d03615ecb3026562bb4ea9e5ec686",
+    "source_id": "1f10b56850b503fb511fa95cf90f3ed279f7955369ea7d6770716ba84fb94af8",
+    "execution_id": "4d778c6116e1b62cd6c366f50bf128f9da8590fd44c2ac99aacde669752567d0",
+    "batch_size": 8,
+    "precision": "fp32",
+    "split": "dev",
+    "retrieval_temperature": 0.1
+  },
+  "environment": {
+    "python": "3.12.13",
+    "platform": "Linux-6.18.60-1-lts-x86_64-with-glibc2.44",
+    "cpu": "11th Gen Intel(R) Core(TM) i9-11900K @ 3.50GHz",
+    "cpu_count": 16,
+    "ram_gib": 62.69,
+    "torch": "2.7.1+cu128",
+    "torchvision": "0.22.1+cu128",
+    "numpy": "1.26.4",
+    "pillow": "10.4.0",
+    "cuda_build": "12.8",
+    "torch_threads": 8,
+    "torch_interop_threads": 8,
+    "cuda_allocator_config": "default",
+    "gpu": "NVIDIA GeForce RTX 3080 Ti",
+    "gpu_memory_gib": 11.68,
+    "compute_capability": [
+      8,
+      6
+    ],
+    "driver": "615.78.08"
+  },
+  "parameters": {
+    "total_parameters": 463981776,
+    "expert_parameters": 375393024,
+    "effective_active_parameters_per_token": 338850768,
+    "trainable_backbone_parameters": 0
+  },
+  "training_parameters": null,
+  "artifacts": {
+    "embeddings.npz": "e29cecef67e4550688afdf1e2521985e57db704359f6c80a9ddc500322dd2bd2",
+    "predictions.csv": "f82078b3ca4adfccce8d608741216056f4df8a57ea2c418dc42e824274e3f5e4",
+    "routing.json": "4323e4214aca74d81f5d34c5743eda8ad9739e918d73b65c67c66d26339d4059",
+    "failure_cases/index.csv": "364f9869173629b1b97929b8ccd5161dd5c0d55b03531cd7b4d458f2758034bc"
+  }
+}

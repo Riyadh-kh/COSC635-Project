@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="370" viewBox="0 0 900 370" role="img"><title>partial: Training CosFace loss</title>
+<rect width="900" height="370" fill="white"/>
+<text x="70" y="30" font-family="sans-serif" font-size="19">partial: Training CosFace loss</text>
+<path d="M70 305.00H670" stroke="#ddd"/>
+<text x="62" y="309.00" text-anchor="end" font-family="sans-serif" font-size="11">-0.00494</text>
+<path d="M70 247.50H670" stroke="#ddd"/>
+<text x="62" y="251.50" text-anchor="end" font-family="sans-serif" font-size="11">0.0145</text>
+<path d="M70 190.00H670" stroke="#ddd"/>
+<text x="62" y="194.00" text-anchor="end" font-family="sans-serif" font-size="11">0.034</text>
+<path d="M70 132.50H670" stroke="#ddd"/>
+<text x="62" y="136.50" text-anchor="end" font-family="sans-serif" font-size="11">0.0534</text>
+<path d="M70 75.00H670" stroke="#ddd"/>
+<text x="62" y="79.00" text-anchor="end" font-family="sans-serif" font-size="11">0.0729</text>
+<text x="70.00" y="325" text-anchor="middle" font-family="sans-serif" font-size="12">1</text>
+<text x="370.00" y="325" text-anchor="middle" font-family="sans-serif" font-size="12">8</text>
+<text x="670.00" y="325" text-anchor="middle" font-family="sans-serif" font-size="12">15</text>
+<polyline points="70.00,125.81 112.86,166.56 155.71,206.17 198.57,283.86 241.43,283.08 284.29,281.57 327.14,259.97 370.00,211.40 412.86,263.90 455.71,278.28 498.57,230.62 541.43,287.43 584.29,286.61 627.14,287.29 670.00,167.40" fill="none" stroke="#163d60" stroke-width="2"/>
+<text x="700" y="80" fill="#163d60" font-family="sans-serif" font-size="12">seed 0</text>
+<circle cx="70.00" cy="125.81" r="3" fill="#163d60"/>
+<circle cx="112.86" cy="166.56" r="3" fill="#163d60"/>
+<circle cx="155.71" cy="206.17" r="3" fill="#163d60"/>
+<circle cx="198.57" cy="283.86" r="3" fill="#163d60"/>
+<circle cx="241.43" cy="283.08" r="3" fill="#163d60"/>
+<circle cx="284.29" cy="281.57" r="3" fill="#163d60"/>
+<circle cx="327.14" cy="259.97" r="3" fill="#163d60"/>
+<circle cx="370.00" cy="211.40" r="3" fill="#163d60"/>
+<circle cx="412.86" cy="263.90" r="3" fill="#163d60"/>
+<circle cx="455.71" cy="278.28" r="3" fill="#163d60"/>
+<circle cx="498.57" cy="230.62" r="3" fill="#163d60"/>
+<circle cx="541.43" cy="287.43" r="3" fill="#163d60"/>
+<circle cx="584.29" cy="286.61" r="3" fill="#163d60"/>
+<circle cx="627.14" cy="287.29" r="3" fill="#163d60"/>
+<circle cx="670.00" cy="167.40" r="3" fill="#163d60"/>
+<polyline points="70.00,144.27 112.86,208.76 155.71,181.61 198.57,262.13 241.43,284.48 284.29,242.53 327.14,284.01 370.00,280.58 412.86,286.04 455.71,263.68 498.57,285.14 541.43,288.29 584.29,277.72 627.14,286.73 670.00,289.14" fill="none" stroke="#157c84" stroke-width="2"/>
+<text x="700" y="100" fill="#157c84" font-family="sans-serif" font-size="12">seed 1</text>
+<circle cx="70.00" cy="144.27" r="3" fill="#157c84"/>
+<circle cx="112.86" cy="208.76" r="3" fill="#157c84"/>
+<circle cx="155.71" cy="181.61" r="3" fill="#157c84"/>
+<circle cx="198.57" cy="262.13" r="3" fill="#157c84"/>
+<circle cx="241.43" cy="284.48" r="3" fill="#157c84"/>
+<circle cx="284.29" cy="242.53" r="3" fill="#157c84"/>
+<circle cx="327.14" cy="284.01" r="3" fill="#157c84"/>
+<circle cx="370.00" cy="280.58" r="3" fill="#157c84"/>
+<circle cx="412.86" cy="286.04" r="3" fill="#157c84"/>
+<circle cx="455.71" cy="263.68" r="3" fill="#157c84"/>
+<circle cx="498.57" cy="285.14" r="3" fill="#157c84"/>
+<circle cx="541.43" cy="288.29" r="3" fill="#157c84"/>
+<circle cx="584.29" cy="277.72" r="3" fill="#157c84"/>
+<circle cx="627.14" cy="286.73" r="3" fill="#157c84"/>
+<circle cx="670.00" cy="289.14" r="3" fill="#157c84"/>
+<polyline points="70.00,90.86 112.86,179.09 155.71,266.17 198.57,272.11 241.43,284.37 284.29,272.67 327.14,285.85 370.00,287.12 412.86,276.92 455.71,254.19 498.57,260.17 541.43,285.25 584.29,287.35 627.14,261.63 670.00,247.04" fill="none" stroke="#b86419" stroke-width="2"/>
+<text x="700" y="120" fill="#b86419" font-family="sans-serif" font-size="12">seed 2</text>
+<circle cx="70.00" cy="90.86" r="3" fill="#b86419"/>
+<circle cx="112.86" cy="179.09" r="3" fill="#b86419"/>
+<circle cx="155.71" cy="266.17" r="3" fill="#b86419"/>
+<circle cx="198.57" cy="272.11" r="3" fill="#b86419"/>
+<circle cx="241.43" cy="284.37" r="3" fill="#b86419"/>
+<circle cx="284.29" cy="272.67" r="3" fill="#b86419"/>
+<circle cx="327.14" cy="285.85" r="3" fill="#b86419"/>
+<circle cx="370.00" cy="287.12" r="3" fill="#b86419"/>
+<circle cx="412.86" cy="276.92" r="3" fill="#b86419"/>
+<circle cx="455.71" cy="254.19" r="3" fill="#b86419"/>
+<circle cx="498.57" cy="260.17" r="3" fill="#b86419"/>
+<circle cx="541.43" cy="285.25" r="3" fill="#b86419"/>
+<circle cx="584.29" cy="287.35" r="3" fill="#b86419"/>
+<circle cx="627.14" cy="261.63" r="3" fill="#b86419"/>
+<circle cx="670.00" cy="247.04" r="3" fill="#b86419"/>
+<path d="M70 75V305H670" fill="none" stroke="black"/>
+<text x="360" y="351" font-family="sans-serif" font-size="12">Epoch</text>
+<text x="16" y="190" transform="rotate(-90 16 190)" text-anchor="middle" font-family="sans-serif" font-size="12">Training CosFace loss</text>
+</svg>

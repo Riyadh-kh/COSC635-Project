@@ -1,19 +1,37 @@
+"""Adapted from Kartik-3004/FaceMoE; retained MIT notice in LICENSE.
+
+See ASSUMPTIONS.md for checkpoint compatibility and numerical choices.
+"""
+
+from collections.abc import Iterable
 import torch
-import torch.nn as nn
+from torch import nn
 import torch.utils.checkpoint as checkpoint
-from timm.models.layers import DropPath, to_2tuple, trunc_normal_
-from timm.models.registry import register_model
+
+trunc_normal_ = nn.init.trunc_normal_
+
+
+def to_2tuple(value):
+    return value if isinstance(value, Iterable) else (value, value)
+
+
+class DropPath(nn.Module):
+    def __init__(self, drop_prob=0.0):
+        super().__init__()
+        self.drop_prob = drop_prob
+
+    def forward(self, x):
+        if not self.training or not self.drop_prob:
+            return x
+        keep = 1 - self.drop_prob
+        mask = keep + torch.rand((x.shape[0],) + (1,) * (x.ndim - 1),
+                                 dtype=x.dtype, device=x.device)
+        return x.div(keep) * mask.floor()
+
 from torch.nn import Conv2d, Dropout
 
-try:
-    import os, sys
-    kernel_path = os.path.abspath(os.path.join('..'))
-    sys.path.append(kernel_path)
-    from kernels.window_process.window_process import WindowProcess, WindowProcessReverse
-except Exception as e:
-    WindowProcess = None
-    WindowProcessReverse = None
-    print("[Warning] Fused window process have not been installed.")
+WindowProcess = None
+WindowProcessReverse = None
 
 
 
@@ -48,7 +66,9 @@ class TopKRouter(nn.Module):
         self.load_balance_loss_coef = load_balance_loss_coef
 
     def forward(self, x):
-        logits = self.gate(x)
+        # Router logits use FP32 during AMP.
+        with torch.autocast(device_type=x.device.type, enabled=False):
+            logits = self.gate(x.float())
         
         p = torch.softmax(logits, dim=1) 
         router_z_loss = self.router_z_loss_coef * torch.mean(logits**2)
@@ -144,7 +164,7 @@ class MoEMlp(nn.Module):
         flat_pair_id = flat_row_ids * self.num_experts + flat_expert_ids
         flat_gate_vals = topk_values.reshape(-1)
 
-        gate_lookup = x.new_zeros(T * self.num_experts)  
+        gate_lookup = topk_values.new_zeros(T * self.num_experts)  
         gate_lookup[flat_pair_id] = flat_gate_vals
 
         sorted_gate_vals = gate_lookup[sorted_pair_id]
@@ -167,7 +187,7 @@ class MoEMlp(nn.Module):
             scaled_output_this = expert_output_this * gate_vals_this
 
             token_indices_this = token_indices_sorted[range_start:range_end]
-            combined_output[token_indices_this] += scaled_output_this
+            combined_output[token_indices_this] += scaled_output_this.to(combined_output.dtype)
             
         if len(original_shape) == 3:
             B, N, _ = original_shape
@@ -441,7 +461,10 @@ class BasicLayer(nn.Module):
     def forward(self, x):
         total_aux_loss = 0.0
         for blk in self.blocks:
-            x, aux = blk(x)
+            if self.use_checkpoint and torch.is_grad_enabled() and (x.requires_grad or any(p.requires_grad for p in blk.parameters())):
+                x, aux = checkpoint.checkpoint(blk, x, use_reentrant=False, preserve_rng_state=True)
+            else:
+                x, aux = blk(x)
             total_aux_loss += aux
         if self.downsample is not None:
             x = self.downsample(x)
@@ -526,7 +549,7 @@ class SwinTransformer(nn.Module):
 
         self.pos_drop = nn.Dropout(p=drop_rate)
 
-        dpr = [x.item() for x in torch.linspace(0, drop_path_rate, sum(depths))]
+        dpr = [x.item() for x in torch.linspace(0, drop_path_rate, sum(depths), device="cpu")]
         self.layers = nn.ModuleList()
         for i_layer in range(self.num_layers):
             input_resolution = (patches_resolution[0] // (2 ** i_layer),
@@ -619,42 +642,3 @@ class SwinTransformer(nn.Module):
         flops += self.num_features * self.patches_resolution[0] * self.patches_resolution[1] // (2**self.num_layers)
         flops += self.num_features * self.num_classes
         return flops
-
-
-@register_model
-def swin_180_topk_moe_loss(**kwargs):
-    kwargs['reso'] = 180
-    kwargs['use_moe'] = True
-    kwargs.setdefault('num_experts', 2)
-    kwargs.setdefault('k', 1)
-    model = SwinTransformer(
-        img_size=180, patch_size=9, in_chans=3, num_classes=512,
-        embed_dim=160, depths=[4, 8, 18], num_heads=[8, 16, 16],
-        window_size=5,
-        **kwargs
-    )
-    return model
-
-@register_model
-def swin_120_topk_moe_loss(**kwargs):
-    kwargs['reso'] = 120
-    kwargs['use_moe'] = True
-    kwargs.setdefault('num_experts', 3)
-    kwargs.setdefault('k', 2)
-    model = SwinTransformer(
-        img_size=120, patch_size=6, in_chans=3, num_classes=512,
-        embed_dim=384, depths=[2, 18, 2], num_heads=[8, 16, 16],
-        window_size=5,
-        **kwargs
-    )
-    return model
-
-
-if __name__ == "__main__":
-    model = swin_120_topk_moe_loss(k=2, num_experts=3) 
-    dummy_input = torch.randn(2, 3, 120, 120)
-    local_embeddings = model(dummy_input)
-    num_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
-    print(f"Number of parameters in Swin 120 MoE: {num_params}")
-    print("Output shape:", local_embeddings.shape)
-    # print("Auxiliary loss:", aux_loss.item())

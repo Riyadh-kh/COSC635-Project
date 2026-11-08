@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="370" viewBox="0 0 900 370" role="img"><title>partial: Training router auxiliary loss</title>
+<rect width="900" height="370" fill="white"/>
+<text x="70" y="30" font-family="sans-serif" font-size="19">partial: Training router auxiliary loss</text>
+<path d="M70 305.00H670" stroke="#ddd"/>
+<text x="62" y="309.00" text-anchor="end" font-family="sans-serif" font-size="11">0.441</text>
+<path d="M70 247.50H670" stroke="#ddd"/>
+<text x="62" y="251.50" text-anchor="end" font-family="sans-serif" font-size="11">0.442</text>
+<path d="M70 190.00H670" stroke="#ddd"/>
+<text x="62" y="194.00" text-anchor="end" font-family="sans-serif" font-size="11">0.442</text>
+<path d="M70 132.50H670" stroke="#ddd"/>
+<text x="62" y="136.50" text-anchor="end" font-family="sans-serif" font-size="11">0.443</text>
+<path d="M70 75.00H670" stroke="#ddd"/>
+<text x="62" y="79.00" text-anchor="end" font-family="sans-serif" font-size="11">0.444</text>
+<text x="70.00" y="325" text-anchor="middle" font-family="sans-serif" font-size="12">1</text>
+<text x="370.00" y="325" text-anchor="middle" font-family="sans-serif" font-size="12">8</text>
+<text x="670.00" y="325" text-anchor="middle" font-family="sans-serif" font-size="12">15</text>
+<polyline points="70.00,90.86 112.86,188.97 155.71,231.36 198.57,253.71 241.43,265.59 284.29,273.64 327.14,276.53 370.00,278.86 412.86,283.75 455.71,283.79 498.57,286.09 541.43,285.77 584.29,287.15 627.14,287.44 670.00,288.94" fill="none" stroke="#163d60" stroke-width="2"/>
+<text x="700" y="80" fill="#163d60" font-family="sans-serif" font-size="12">seed 0</text>
+<circle cx="70.00" cy="90.86" r="3" fill="#163d60"/>
+<circle cx="112.86" cy="188.97" r="3" fill="#163d60"/>
+<circle cx="155.71" cy="231.36" r="3" fill="#163d60"/>
+<circle cx="198.57" cy="253.71" r="3" fill="#163d60"/>
+<circle cx="241.43" cy="265.59" r="3" fill="#163d60"/>
+<circle cx="284.29" cy="273.64" r="3" fill="#163d60"/>
+<circle cx="327.14" cy="276.53" r="3" fill="#163d60"/>
+<circle cx="370.00" cy="278.86" r="3" fill="#163d60"/>
+<circle cx="412.86" cy="283.75" r="3" fill="#163d60"/>
+<circle cx="455.71" cy="283.79" r="3" fill="#163d60"/>
+<circle cx="498.57" cy="286.09" r="3" fill="#163d60"/>
+<circle cx="541.43" cy="285.77" r="3" fill="#163d60"/>
+<circle cx="584.29" cy="287.15" r="3" fill="#163d60"/>
+<circle cx="627.14" cy="287.44" r="3" fill="#163d60"/>
+<circle cx="670.00" cy="288.94" r="3" fill="#163d60"/>
+<polyline points="70.00,92.60 112.86,185.31 155.71,232.74 198.57,252.09 241.43,264.03 284.29,270.58 327.14,277.11 370.00,280.32 412.86,283.38 455.71,284.34 498.57,285.29 541.43,286.34 584.29,287.83 627.14,289.14 670.00,289.04" fill="none" stroke="#157c84" stroke-width="2"/>
+<text x="700" y="100" fill="#157c84" font-family="sans-serif" font-size="12">seed 1</text>
+<circle cx="70.00" cy="92.60" r="3" fill="#157c84"/>
+<circle cx="112.86" cy="185.31" r="3" fill="#157c84"/>
+<circle cx="155.71" cy="232.74" r="3" fill="#157c84"/>
+<circle cx="198.57" cy="252.09" r="3" fill="#157c84"/>
+<circle cx="241.43" cy="264.03" r="3" fill="#157c84"/>
+<circle cx="284.29" cy="270.58" r="3" fill="#157c84"/>
+<circle cx="327.14" cy="277.11" r="3" fill="#157c84"/>
+<circle cx="370.00" cy="280.32" r="3" fill="#157c84"/>
+<circle cx="412.86" cy="283.38" r="3" fill="#157c84"/>
+<circle cx="455.71" cy="284.34" r="3" fill="#157c84"/>
+<circle cx="498.57" cy="285.29" r="3" fill="#157c84"/>
+<circle cx="541.43" cy="286.34" r="3" fill="#157c84"/>
+<circle cx="584.29" cy="287.83" r="3" fill="#157c84"/>
+<circle cx="627.14" cy="289.14" r="3" fill="#157c84"/>
+<circle cx="670.00" cy="289.04" r="3" fill="#157c84"/>
+<polyline points="70.00,92.27 112.86,183.50 155.71,232.04 198.57,251.71 241.43,265.46 284.29,272.61 327.14,275.31 370.00,279.49 412.86,282.21 455.71,284.79 498.57,284.28 541.43,284.66 584.29,285.70 627.14,286.90 670.00,287.32" fill="none" stroke="#b86419" stroke-width="2"/>
+<text x="700" y="120" fill="#b86419" font-family="sans-serif" font-size="12">seed 2</text>
+<circle cx="70.00" cy="92.27" r="3" fill="#b86419"/>
+<circle cx="112.86" cy="183.50" r="3" fill="#b86419"/>
+<circle cx="155.71" cy="232.04" r="3" fill="#b86419"/>
+<circle cx="198.57" cy="251.71" r="3" fill="#b86419"/>
+<circle cx="241.43" cy="265.46" r="3" fill="#b86419"/>
+<circle cx="284.29" cy="272.61" r="3" fill="#b86419"/>
+<circle cx="327.14" cy="275.31" r="3" fill="#b86419"/>
+<circle cx="370.00" cy="279.49" r="3" fill="#b86419"/>
+<circle cx="412.86" cy="282.21" r="3" fill="#b86419"/>
+<circle cx="455.71" cy="284.79" r="3" fill="#b86419"/>
+<circle cx="498.57" cy="284.28" r="3" fill="#b86419"/>
+<circle cx="541.43" cy="284.66" r="3" fill="#b86419"/>
+<circle cx="584.29" cy="285.70" r="3" fill="#b86419"/>
+<circle cx="627.14" cy="286.90" r="3" fill="#b86419"/>
+<circle cx="670.00" cy="287.32" r="3" fill="#b86419"/>
+<path d="M70 75V305H670" fill="none" stroke="black"/>
+<text x="360" y="351" font-family="sans-serif" font-size="12">Epoch</text>
+<text x="16" y="190" transform="rotate(-90 16 190)" text-anchor="middle" font-family="sans-serif" font-size="12">Training router auxiliary loss</text>
+</svg>

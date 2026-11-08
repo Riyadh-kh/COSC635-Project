@@ -1,0 +1,4 @@
+probe,true_id,predicted_id,distance,true_cosine,predicted_cosine,panel
+test/probe/095_cam5_1.png,095,113,1,0.19098593294620514,0.20278674364089966,095_cam5_1.png
+test/probe/098_cam3_1.png,098,119,1,0.08643115311861038,0.10945746302604675,098_cam3_1.png
+test/probe/120_cam3_1.png,120,095,1,0.11769655346870422,0.17561578750610352,120_cam3_1.png
