@@ -325,7 +325,7 @@ temporary buffers, small model buffers, allocator fragmentation and CUDA or
 display overhead. AMP does not turn FP32 model weights and AdamW moments into
 FP16. Token-level top-2 routing does not unload unused experts from VRAM.
 
-Takes around 8718MiB (full training), 7824MiB (partial fine-tune)
+Takes around 8718MiB (full training), 7824MiB (partial fine-tune), 2008MiB (warmup/classifier training)
 
 | Available VRAM budget | Required partial policy | Full-model option |
 | --- | --- | --- |
