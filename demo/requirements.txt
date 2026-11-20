@@ -1,0 +1,3 @@
+# Activate the existing course environment with PyTorch/torchvision first.
+# This is the only extra dependency needed by the demo's face detector.
+opencv-python-headless==4.10.0.84

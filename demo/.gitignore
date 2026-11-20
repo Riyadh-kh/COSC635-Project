@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+.browser*/
+.check*/
+models/*
+!models/.gitkeep
+!models/YUNET_LICENSE.txt

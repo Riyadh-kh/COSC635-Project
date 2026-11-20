@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1" name="viewport"/>
+    <meta content="#0b1016" name="theme-color"/>
+    <meta content="DistanceID — a FaceMoE face identification demo. Add a gallery, upload a photo, and explore recognition across distances." name="description"/>
+    <title>DistanceID — A familiar face. From any distance.</title>
+    <link href="icon.svg" rel="icon" type="image/svg+xml"/>
+    <link href="style.css" rel="stylesheet"/>
+    <script defer="" src="app.js"></script>
+  </head>
+  <body>
+    <svg aria-hidden="true" class="svg-library" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="i-arrow" viewBox="0 0 24 24">
+        <path d="M5 12h14M13 6l6 6-6 6"></path>
+      </symbol>
+      <symbol id="i-upload" viewBox="0 0 24 24">
+        <path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4"></path>
+      </symbol>
+      <symbol id="i-image" viewBox="0 0 24 24">
+        <rect height="18" rx="4" width="18" x="3" y="3"></rect>
+        <circle cx="8" cy="8" r="1.5"></circle>
+        <path d="m3 17 5-5 4 4 4-6 5 7"></path>
+      </symbol>
+      <symbol id="i-camera" viewBox="0 0 24 24">
+        <path d="m3 7 5-1 2-3h4l2 3 5 1v13H3Z"></path>
+        <circle cx="12" cy="13" r="4"></circle>
+      </symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24">
+        <path d="M12 5v14M5 12h14"></path>
+      </symbol>
+      <symbol id="i-close" viewBox="0 0 24 24">
+        <path d="m6 6 12 12M18 6 6 18"></path>
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24">
+        <path d="m5 12 4 4L19 6"></path>
+      </symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24">
+        <path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6Z"></path>
+        <path d="m8 12 3 3 5-6"></path>
+      </symbol>
+      <symbol id="i-door" viewBox="0 0 24 24">
+        <path d="M5 21V3h14v18M2 21h20M9 21V6l7-1v16M12 13h.01"></path>
+      </symbol>
+      <symbol id="i-focus" viewBox="0 0 24 24">
+        <path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"></path>
+        <circle cx="12" cy="10" r="3"></circle>
+        <path d="M7 18a5 5 0 0 1 10 0"></path>
+      </symbol>
+    </svg>
+    <header class="header page-width">
+      <a aria-label="DistanceID home" class="brand" href="#">
+        <span class="brand-mark">
+          <span></span>
+        </span>
+        Distance
+        <span class="brand-id">ID</span>
+      </a>
+      <nav aria-label="Main navigation">
+        <a class="nav-current" href="#workspace">Workspace</a>
+        <a href="#how-it-works">How it works</a>
+        <a href="#applications">Use cases</a>
+      </nav>
+      <span class="preview-badge">
+        <span class="dot amber" id="connection-dot"></span>
+        <span id="connection-label">Connecting…</span>
+      </span>
+    </header>
+    <main class="page-width">
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">
+            <span class="tiny-cross">+</span>
+            RECOGNITION, BEYOND THE CLOSE-UP
+          </p>
+          <h1>
+            A familiar face.
+            <br/>
+            From
+            <span>any distance.</span>
+          </h1>
+          <p class="hero-description">
+            One reference photo. A different perspective.
+            <br/>
+            Explore face identification powered by FaceMoE.
+          </p>
+        </div>
+        <div aria-hidden="true" class="hero-art">
+          <div class="orbit orbit-one">
+          </div>
+          <div class="orbit orbit-two">
+          </div>
+          <div class="orbit orbit-three">
+          </div>
+          <div class="orbit-path">
+            <span></span>
+          </div>
+          <div class="face-wire">
+            <svg viewBox="0 0 160 200">
+              <path d="M40 38 80 20l40 18 13 50-10 51-43 39-43-39-10-51ZM40 38l18 40-31 10 32 28-22 23 43 4 43-4-22-23 32-28-31-10 18-40M58 78l22-58 22 58-22 19ZM59 116l21-19 21 19-21 9ZM59 116l21 27 21-27M80 143v35M40 38l40 59 40-59M27 88h106M37 139l43-42 43 42"></path>
+              <circle cx="58" cy="78" r="3"></circle>
+              <circle cx="102" cy="78" r="3"></circle>
+              <circle cx="80" cy="97" r="3"></circle>
+              <circle cx="80" cy="143" r="3"></circle>
+            </svg>
+          </div>
+          <span class="art-coordinate coord-one">512-D EMBEDDING</span>
+          <span class="art-coordinate coord-two">N = 3 / K = 2</span>
+          <span class="art-coordinate coord-three">
+            FACE
+            <span>MOE</span>
+          </span>
+        </div>
+      </section>
+      <section aria-label="Recognition workspace" class="workspace" id="workspace">
+        <div class="workspace-header">
+          <div aria-label="Input source" class="tabs" role="tablist">
+            <button aria-controls="photo-panel" aria-selected="true" class="tab active" id="photo-tab" role="tab">
+              <svg>
+                <use href="#i-image"></use>
+              </svg>
+              Photo match
+            </button>
+            <button aria-controls="camera-panel" aria-selected="false" class="tab" id="camera-tab" role="tab" tabindex="-1">
+              <svg>
+                <use href="#i-camera"></use>
+              </svg>
+              Live camera
+              <span class="small-tag">BETA</span>
+            </button>
+          </div>
+          <div class="model-state">
+            <span class="dot amber" id="model-dot"></span>
+            <span id="model-status">Connecting…</span>
+            <span class="divider">/</span>
+            <span>FaceMoE</span>
+          </div>
+        </div>
+        <div class="workspace-body">
+          <div class="input-column">
+            <div class="panel-heading">
+              <h2 id="input-heading">
+                01
+                <span>Your probe image</span>
+              </h2>
+              <span class="micro-label" id="source-label">JPG, PNG OR WEBP</span>
+            </div>
+            <div aria-labelledby="photo-tab" id="photo-panel" role="tabpanel">
+              <div class="image-stage" id="drop-zone">
+                <div class="stage-grid">
+                </div>
+                <span class="stage-coordinate top-left">INPUT_01</span>
+                <span class="stage-coordinate bottom-right">DISTANCE IS JUST A VARIABLE</span>
+                <div class="upload-empty" id="upload-empty">
+                  <div class="upload-icon">
+                    <svg>
+                      <use href="#i-focus"></use>
+                    </svg>
+                  </div>
+                  <h3>Every face has a signature.</h3>
+                  <p>
+                    Drop a photo here to get started.
+                    <br/>
+                    Try a different angle. Take a step back.
+                  </p>
+                  <div class="probe-actions">
+                    <button class="button light" id="upload-probe">
+                      <svg><use href="#i-upload"></use></svg>
+                      Upload a photo
+                    </button>
+                    <button class="button secondary" id="open-probe-camera">
+                      <svg><use href="#i-camera"></use></svg>
+                      Take a photo
+                    </button>
+                  </div>
+                  <span class="upload-hint">or drag &amp; drop an image</span>
+                </div>
+                <img alt="Uploaded probe" class="probe-image" hidden="" id="probe-image"/>
+                <div class="detection-layer" id="photo-detections" aria-hidden="true"></div>
+                <button aria-label="Remove probe photo" class="icon-button replace-photo" hidden="" id="replace-photo">
+                  <svg>
+                    <use href="#i-close"></use>
+                  </svg>
+                </button>
+                <span class="image-caption" hidden="" id="image-caption">PHOTO PREVIEW · NOT YET ANALYZED</span>
+              </div>
+              <div class="input-details">
+                <span id="probe-details">No image selected</span>
+                <button class="text-button" id="take-probe-photo">
+                  Take a photo
+                  <span>↗</span>
+                </button>
+              </div>
+              <label class="checkbox-label aligned-option">
+                <input type="checkbox" id="probe-aligned"/>
+                Already aligned 120 × 120 (prepared SCface crop)
+              </label>
+            </div>
+            <div aria-labelledby="camera-tab" hidden="" id="camera-panel" role="tabpanel">
+              <div class="image-stage camera-stage">
+                <div class="stage-grid">
+                </div>
+                <span class="stage-coordinate top-left" id="camera-live-label">CAM_01 / STANDBY</span>
+                <video autoplay="" hidden="" id="camera-video" muted="" playsinline="">
+                </video>
+                <div class="detection-layer" id="camera-detections" aria-hidden="true"></div>
+                <div class="upload-empty" id="camera-empty">
+                  <div class="upload-icon">
+                    <svg>
+                      <use href="#i-camera"></use>
+                    </svg>
+                  </div>
+                  <h3>A new perspective. Live.</h3>
+                  <p>
+                    Open your camera to frame a face.
+                    <br/>
+                    Take a photo or start live recognition.
+                  </p>
+                  <button class="button light" id="start-camera">
+                    <svg>
+                      <use href="#i-camera"></use>
+                    </svg>
+                    Enable camera
+                  </button>
+                  <span class="upload-hint">Frames are processed on this computer</span>
+                </div>
+                <span class="image-caption" hidden="" id="camera-caption">CAMERA PREVIEW · MODEL OFFLINE</span>
+              </div>
+              <div class="input-details">
+                <span id="camera-details">Requests up to 1280 × 720</span>
+                <div class="camera-actions">
+                  <button class="text-button" hidden="" id="stop-camera">Stop camera</button>
+                  <button class="button secondary" hidden="" id="monitor-camera" disabled="">Start recognition</button>
+                  <button class="button primary" hidden="" id="capture-frame">
+                    <svg><use href="#i-camera"></use></svg>
+                    Take photo
+                  </button>
+                </div>
+              </div>
+            </div>
+            <input accept="image/*" hidden="" id="probe-file" type="file"/>
+            <div class="match-controls">
+              <p>
+                <span class="dot"></span>
+                <span id="workflow-hint">Add a gallery identity and a probe to begin.</span>
+              </p>
+              <button class="button primary" disabled="" id="find-match">
+                <span id="match-button-label">Find match</span>
+                <svg>
+                  <use href="#i-arrow"></use>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <aside class="gallery-column">
+            <div class="panel-heading">
+              <h2>
+                02
+                <span>Identity gallery</span>
+              </h2>
+              <span class="count-badge" id="gallery-count">0</span>
+            </div>
+            <p class="panel-description">Familiar faces start with a reference.</p>
+            <div class="gallery-list" id="gallery-list">
+            </div>
+            <div class="gallery-empty" id="gallery-empty">
+              <div class="gallery-placeholder">
+                <svg><use href="#i-focus"></use></svg>
+              </div>
+              <h3>Start with a familiar face.</h3>
+              <p>
+                Add a name and a reference photo
+                <br/>
+                to create your first gallery identity.
+              </p>
+            </div>
+            <button class="add-identity" id="add-identity">
+              <svg>
+                <use href="#i-plus"></use>
+              </svg>
+              Add an identity
+            </button>
+            <div class="threshold-settings">
+              <label class="checkbox-label">
+                <input type="checkbox" id="unknown-filter"/>
+                Flag unrecognized faces
+              </label>
+              <label class="threshold-value" for="threshold">
+                Cosine threshold
+                <input type="number" id="threshold" min="-1" max="1" step="0.01" value="0.45" disabled=""/>
+              </label>
+              <p>Optional demo setting · uncalibrated</p>
+            </div>
+            <div aria-live="polite" class="result-card" id="result-card">
+              <div class="result-icon">
+                <svg>
+                  <use href="#i-focus"></use>
+                </svg>
+              </div>
+              <span class="micro-label" id="result-eyebrow">MATCH RESULT</span>
+              <h3 id="result-title">Waiting for your inputs</h3>
+              <p id="result-description">
+                Add a reference and a probe.
+                <br/>
+                Your comparison will appear here.
+              </p>
+              <div id="match-list" class="match-list"></div>
+            </div>
+            <div class="local-note">
+              <span class="dot"></span>
+              Local processing · no images saved to disk.
+            </div>
+          </aside>
+        </div>
+        <div class="workspace-footer">
+          <span>
+            <span class="signal-bars">
+              <i>
+              </i>
+              <i>
+              </i>
+              <i>
+              </i>
+              <i>
+              </i>
+            </span>
+            Built on FaceMoE
+          </span>
+          <span id="backend-message">Connecting to the local server…</span>
+          <a href="#performance">
+            Explore the results
+            <span>↗</span>
+          </a>
+        </div>
+      </section>
+      <section aria-label="Measured SCface results" class="performance" id="performance">
+        <div class="performance-intro">
+          <span class="eyebrow">THE RESEARCH BEHIND IT</span>
+          <p>
+            Small faces.
+            <br/>
+            Meaningful results.
+          </p>
+          <span class="study-note">Recorded SCface Test results</span>
+        </div>
+        <div class="stat">
+          <strong>
+            99.48
+            <span>%</span>
+          </strong>
+          <h3>Rank-1 identification</h3>
+          <p>
+            Partial adaptation · mean of 3 seeds
+            <br/>
+            ± 0.32 percentage points sample SD
+          </p>
+        </div>
+        <div class="stat">
+          <strong>
+            4.2
+            <span>m</span>
+          </strong>
+          <h3>Farthest evaluated distance</h3>
+          <p>
+            Tested at 1.0, 2.6 and 4.2 meters
+            <br/>
+            Across five surveillance cameras
+          </p>
+        </div>
+        <div class="stat">
+          <strong>
+            ~41
+            <span>ms</span>
+          </strong>
+          <h3>Per-face model latency</h3>
+          <p>
+            Partial seed 0 · RTX 3080 Ti · FP32
+            <br/>
+            Excludes detection, alignment and I/O
+          </p>
+        </div>
+      </section>
+      <section class="how-section" id="how-it-works">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">A SIMPLE IDEA, THREE STEPS</p>
+            <h2>From reference to recognition.</h2>
+          </div>
+          <p>
+            A gallery provides the identities.
+            <br/>
+            A probe provides the new perspective.
+          </p>
+        </div>
+        <div class="steps">
+          <article>
+            <span class="step-number">01</span>
+            <h3>Build your gallery</h3>
+            <p>Start with a clear, front-facing photo for each person you want to recognize.</p>
+          </article>
+          <article>
+            <span class="step-number">02</span>
+            <h3>Change the perspective</h3>
+            <p>Upload a distant photo or capture a camera frame. The model uses an aligned face crop.</p>
+          </article>
+          <article>
+            <span class="step-number">03</span>
+            <h3>Find the familiar</h3>
+            <p>Compare face embeddings against your gallery using cosine similarity.</p>
+          </article>
+        </div>
+      </section>
+      <section class="applications" id="applications">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">BEYOND THE DEMO</p>
+            <h2>One technology. New possibilities.</h2>
+          </div>
+          <span class="outline-tag">POTENTIAL APPLICATIONS</span>
+        </div>
+        <div class="application-grid">
+          <article>
+            <div class="application-top">
+              <svg>
+                <use href="#i-door"></use>
+              </svg>
+              <span>01 / ACCESS</span>
+            </div>
+            <h3>A familiar face at the door.</h3>
+            <p>Explore face-based check-in for registered visitors and restricted-area entry.</p>
+            <span class="application-bottom">
+              Identity → access decision
+              <svg>
+                <use href="#i-arrow"></use>
+              </svg>
+            </span>
+          </article>
+          <article>
+            <div class="application-top">
+              <svg>
+                <use href="#i-shield"></use>
+              </svg>
+              <span>02 / AWARENESS</span>
+            </div>
+            <h3>Know who needs a closer look.</h3>
+            <p>Surface unrecognized visitors for review using a validated similarity threshold.</p>
+            <span class="application-bottom">
+              Unrecognized → review
+              <svg>
+                <use href="#i-arrow"></use>
+              </svg>
+            </span>
+          </article>
+          <article>
+            <div class="application-top">
+              <svg>
+                <use href="#i-camera"></use>
+              </svg>
+              <span>03 / DISTANCE</span>
+            </div>
+            <h3>Make distance less of a barrier.</h3>
+            <p>Explore identification from surveillance-style images across cameras and distances.</p>
+            <span class="application-bottom">
+              Different views → one identity
+              <svg>
+                <use href="#i-arrow"></use>
+              </svg>
+            </span>
+          </article>
+        </div>
+      </section>
+    </main>
+    <footer class="footer page-width">
+      <a class="brand" href="#">
+        <span class="brand-mark">
+          <span></span>
+        </span>
+        Distance
+        <span class="brand-id">ID</span>
+      </a>
+      <span>A FaceMoE research demo · COSC635</span>
+      <a href="#workspace">Back to workspace ↑</a>
+    </footer>
+    <dialog id="identity-dialog">
+      <form id="identity-form">
+        <div class="dialog-heading">
+          <div>
+            <p class="eyebrow">MAKE A FACE FAMILIAR</p>
+            <h2>Add an identity</h2>
+          </div>
+          <button aria-label="Close dialog" class="icon-button" id="close-dialog" type="button">
+            <svg>
+              <use href="#i-close"></use>
+            </svg>
+          </button>
+        </div>
+        <label class="field-label" for="identity-name">Display name</label>
+        <input autocomplete="off" id="identity-name" maxlength="40" placeholder="Enter a name" required="" type="text"/>
+        <label class="identity-photo-picker" for="identity-file">
+          <img alt="Gallery photo preview" hidden="" id="identity-preview"/>
+          <span id="identity-placeholder">
+            <svg>
+              <use href="#i-upload"></use>
+            </svg>
+            Choose a reference photo
+          </span>
+        </label>
+        <input accept="image/*" hidden="" id="identity-file" type="file"/>
+        <label class="checkbox-label aligned-option">
+          <input type="checkbox" id="identity-aligned"/>
+          Already aligned 120 × 120 (prepared SCface crop)
+        </label>
+        <p class="dialog-tip">Choose a clear, front-facing photo with visible eyes, nose and mouth.</p>
+        <button class="button primary dialog-submit" id="identity-submit" type="submit">
+          <span id="identity-submit-label">Add to gallery</span>
+          <svg>
+            <use href="#i-plus"></use>
+          </svg>
+        </button>
+      </form>
+    </dialog>
+    <div class="toast" id="toast" role="status">
+    </div>
+  </body>
+</html>
