@@ -8,3 +8,4 @@ data/*
 !data/.gitkeep
 weights/*
 !weights/.gitkeep
+results/**/embeddings.npz
