@@ -1,0 +1,1671 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FaceMoE on SCface — Inference &amp; Results Workbench</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --surface: #ffffff;
+      --surface-alt: #f0f4f9;
+      --border: #dce3ee;
+      --text: #0f172a;
+      --muted: #526074;
+      --accent: #2563eb;
+      --accent-soft: #e8f0fe;
+      --accent-hover: #1d4ed8;
+      --good: #059669;
+      --good-soft: #d1fae5;
+      --warn: #d97706;
+      --warn-soft: #fef3c7;
+      --bad: #dc2626;
+      --bad-soft: #fee2e2;
+      --e0: #2563eb;
+      --e1: #10b981;
+      --e2: #f59e0b;
+      --radius: 12px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 14px rgba(15, 23, 42, 0.04);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    .header-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #2563eb, #0ea5e9);
+      color: #fff;
+      font-weight: 800;
+      font-size: 14px;
+      display: grid;
+      place-items: center;
+      letter-spacing: -0.03em;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .brand small {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .nav button {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      padding: 8px 14px;
+      border-radius: 9px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .nav button:hover {
+      background: var(--surface-alt);
+      color: var(--text);
+    }
+    .nav button.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: #bfdbfe;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--good);
+    }
+    .dot.warn { background: var(--warn); }
+    .dot.bad { background: var(--bad); }
+
+    main {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+      margin-bottom: 18px;
+    }
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .card h3 {
+      margin: 0 0 10px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .muted { color: var(--muted); font-size: 13px; }
+    .mono { font-family: var(--mono); font-size: 12px; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+    .kpi-label {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+    .kpi-val {
+      font-size: 26px;
+      font-weight: 800;
+      margin: 4px 0;
+      letter-spacing: -0.02em;
+    }
+    .kpi-sub { font-size: 12.5px; color: var(--muted); }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: flex-end;
+      margin-bottom: 14px;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 140px;
+    }
+    .field label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    select, input[type="text"], input[type="number"], input[type="file"] {
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--text);
+      font-size: 13.5px;
+      font-family: var(--sans);
+    }
+    button.btn {
+      padding: 9px 15px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    button.btn:hover:not(:disabled) { background: var(--surface-alt); }
+    button.btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    button.btn.primary:hover:not(:disabled) { background: var(--accent-hover); }
+    button.btn.good {
+      background: var(--good);
+      border-color: var(--good);
+      color: #fff;
+    }
+    button.btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+    .badge.good { background: var(--good-soft); color: var(--good); }
+    .badge.warn { background: var(--warn-soft); color: var(--warn); }
+    .badge.bad { background: var(--bad-soft); color: var(--bad); }
+    .badge.accent { background: var(--accent-soft); color: var(--accent); }
+    .badge.neutral { background: var(--surface-alt); color: var(--muted); }
+
+    .banner {
+      padding: 12px 15px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      margin-bottom: 14px;
+      font-size: 13.5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .banner.warn { background: var(--warn-soft); border-color: #fcd34d; color: #78350f; }
+    .banner.bad { background: var(--bad-soft); border-color: #fca5a5; color: #7f1d1d; }
+    .banner.good { background: var(--good-soft); border-color: #6ee7b7; color: #065f46; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+    th, td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+    th {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--muted);
+      background: var(--surface-alt);
+    }
+    .table-wrap { overflow-x: auto; }
+    tr.highlight td { background: #f0f7ff; font-weight: 600; }
+
+    .bar-track {
+      height: 8px;
+      background: var(--surface-alt);
+      border-radius: 999px;
+      overflow: hidden;
+      min-width: 72px;
+    }
+    .bar-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+    .bar-fill.good { background: var(--good); }
+    .bar-fill.bad { background: var(--bad); }
+
+    .subtabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .subtabs button {
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .subtabs button.active {
+      background: var(--text);
+      color: #fff;
+      border-color: var(--text);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 16px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+    }
+    .svg-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      background: #fff;
+    }
+    .svg-card img {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 6px;
+    }
+    .svg-card figcaption {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-top: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .match-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 12px;
+    }
+    .match-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      background: #fff;
+      text-align: center;
+    }
+    .match-card.true-match {
+      border-color: var(--good);
+      box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.16);
+    }
+    .match-card img {
+      width: 112px;
+      height: 112px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      display: block;
+      margin: 6px auto 8px;
+    }
+
+    .probe-hero {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      flex-wrap: wrap;
+      padding: 12px;
+      border-radius: 10px;
+      background: var(--surface-alt);
+      margin-bottom: 14px;
+    }
+    .probe-hero img {
+      width: 120px;
+      height: 120px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+    }
+
+    .routing-legend {
+      display: flex;
+      gap: 14px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+    .swatch {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      margin-right: 5px;
+    }
+    .routing-row {
+      display: grid;
+      grid-template-columns: 110px 1fr 125px;
+      gap: 8px;
+      align-items: center;
+      font-size: 11.5px;
+      margin-bottom: 4px;
+    }
+    .stacked-bar {
+      display: flex;
+      height: 12px;
+      border-radius: 4px;
+      overflow: hidden;
+      background: var(--surface-alt);
+    }
+    .stacked-bar .e0 { background: var(--e0); }
+    .stacked-bar .e1 { background: var(--e1); }
+    .stacked-bar .e2 { background: var(--e2); }
+
+    .canvas-wrap {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      align-items: flex-start;
+    }
+    canvas.landmark-canvas {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #0f172a;
+      cursor: crosshair;
+      max-width: 100%;
+    }
+    .aligned-box {
+      width: 144px;
+      text-align: center;
+    }
+    .aligned-box img {
+      width: 120px;
+      height: 120px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      display: block;
+      margin: 0 auto 6px;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 10px;
+      background: var(--surface-alt);
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 8px 0;
+    }
+    .progress-bar > div {
+      height: 100%;
+      background: var(--accent);
+      transition: width 0.2s ease;
+    }
+
+    .gallery-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .gallery-chip {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface-alt);
+      font-size: 12.5px;
+    }
+    .gallery-chip img {
+      width: 40px;
+      height: 40px;
+      border-radius: 6px;
+      object-fit: cover;
+    }
+    .gallery-chip button {
+      border: none;
+      background: transparent;
+      color: var(--bad);
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(37, 99, 235, 0.25);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: -2px;
+      margin-right: 6px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-mark">FM</div>
+        <div>
+          <h1>FaceMoE on SCface</h1>
+          <small>Inference &amp; Evaluation Workbench</small>
+        </div>
+      </div>
+      <nav class="nav" role="tablist">
+        <button class="active" data-tab="results">Results Explorer</button>
+        <button data-tab="scface">SCface Inference</button>
+        <button data-tab="custom">Custom Face Lab</button>
+        <button data-tab="setup">Models &amp; Setup</button>
+      </nav>
+      <div class="status-pill" id="hwPill">
+        <span class="dot warn" id="hwDot"></span>
+        <span id="hwText">Loading...</span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ===================== TAB 1: RESULTS EXPLORER ===================== -->
+    <section class="tab-panel active" id="tab-results">
+      <div class="controls">
+        <div class="field">
+          <label for="resSuite">Results Suite</label>
+          <select id="resSuite"></select>
+        </div>
+        <div class="field">
+          <label for="resSplit">Evaluation Split</label>
+          <select id="resSplit">
+            <option value="test">Test (Subjects 088–130, 645 probes)</option>
+            <option value="dev">Development (Subjects 044–087, 660 probes)</option>
+          </select>
+        </div>
+        <button class="btn" id="resReload">Refresh</button>
+      </div>
+
+      <div class="kpi-grid" id="kpiGrid"></div>
+
+      <div class="card">
+        <h2>
+          <span>Model Comparison — Rank-1 &amp; Rank-5 Accuracy (%)</span>
+          <span class="muted" id="resEnvSummary"></span>
+        </h2>
+        <div class="table-wrap">
+          <table id="metricsTable">
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Epoch</th>
+                <th>Overall R1</th>
+                <th>Overall R5</th>
+                <th>4.2 m (d1)</th>
+                <th>2.6 m (d2)</th>
+                <th>1.0 m (d3)</th>
+                <th>Errors</th>
+                <th>Latency (ms)</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="subtabs" id="resSubtabs">
+          <button class="active" data-sub="failures">Failure Cases</button>
+          <button data-sub="curves">Training &amp; Validation Curves</button>
+          <button data-sub="routing">MoE Spatial Routing</button>
+        </div>
+
+        <div id="sub-failures">
+          <div class="controls">
+            <div class="field">
+              <label for="failModel">Inspect Model</label>
+              <select id="failModel"></select>
+            </div>
+            <div class="muted" id="failCountText"></div>
+          </div>
+          <div class="grid-3" id="failureGrid"></div>
+        </div>
+
+        <div id="sub-curves" class="hidden">
+          <div class="controls">
+            <div class="field">
+              <label for="curveStage">Stage Filter</label>
+              <select id="curveStage">
+                <option value="all">All Stages</option>
+                <option value="partial">Partial Adaptation</option>
+                <option value="full">Full Fine-Tuning</option>
+                <option value="warmup">Classifier Warm-Up</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid-2" id="curveGrid"></div>
+        </div>
+
+        <div id="sub-routing" class="hidden">
+          <div class="controls">
+            <div class="field">
+              <label for="routeModel">Model</label>
+              <select id="routeModel"></select>
+            </div>
+            <div class="field">
+              <label for="routeGroup">Image Group</label>
+              <select id="routeGroup">
+                <option value="distance_1">Surveillance 4.2 m (d1)</option>
+                <option value="distance_2">Surveillance 2.6 m (d2)</option>
+                <option value="distance_3">Surveillance 1.0 m (d3)</option>
+                <option value="gallery">Frontal Gallery</option>
+              </select>
+            </div>
+          </div>
+          <div id="routingSummaryBars" style="margin-bottom: 14px;"></div>
+          <div class="svg-card" id="routingSvgWrap"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== TAB 2: SCFACE INFERENCE ===================== -->
+    <section class="tab-panel" id="tab-scface">
+      <div id="scfaceAlert"></div>
+
+      <div class="card">
+        <h2>Live SCface Closed-Set Identification</h2>
+        <div class="controls">
+          <div class="field" style="min-width: 240px;">
+            <label for="infModel">Primary Checkpoint</label>
+            <select id="infModel"></select>
+          </div>
+          <div class="field" style="min-width: 220px;">
+            <label for="infCompare">Compare Side-by-Side (Optional)</label>
+            <select id="infCompare">
+              <option value="">None (Single Model)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="infDevice">Device</label>
+            <select id="infDevice"></select>
+          </div>
+          <div class="field" style="min-width: 90px;">
+            <label for="infTopK">Top-K</label>
+            <input type="number" id="infTopK" min="1" max="15" value="5" />
+          </div>
+        </div>
+
+        <div class="controls">
+          <div class="field">
+            <label for="infSplit">Split</label>
+            <select id="infSplit">
+              <option value="test">Test (43 gallery / 645 probes)</option>
+              <option value="dev">Dev (44 gallery / 660 probes)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="infDist">Distance Filter</label>
+            <select id="infDist">
+              <option value="all">All Distances</option>
+              <option value="1">4.2 m (Hardest · d1)</option>
+              <option value="2">2.6 m (d2)</option>
+              <option value="3">1.0 m (d3)</option>
+            </select>
+          </div>
+          <div class="field" style="min-width: 220px;">
+            <label for="infProbe">Probe Image</label>
+            <select id="infProbe"></select>
+          </div>
+          <div class="field" style="min-width: 230px;">
+            <label for="infHardCase">Quick Pick: Zero-Shot Hard Cases</label>
+            <select id="infHardCase">
+              <option value="">Select a challenging probe...</option>
+            </select>
+          </div>
+          <button class="btn primary" id="runScfaceBtn">Run Inference</button>
+        </div>
+        <p class="muted" style="margin: 0;">
+          Gallery embeddings are cached to disk on first run per checkpoint/split, so subsequent probe queries require only a single forward pass.
+        </p>
+      </div>
+
+      <div id="scfaceOutput"></div>
+    </section>
+
+    <!-- ===================== TAB 3: CUSTOM FACE LAB ===================== -->
+    <section class="tab-panel" id="tab-custom">
+      <div id="customAlert"></div>
+
+      <div class="card">
+        <h2>Custom Face Verification &amp; Identification (Works Without SCface)</h2>
+        <div class="controls">
+          <div class="field" style="min-width: 240px;">
+            <label for="custModel">Checkpoint</label>
+            <select id="custModel"></select>
+          </div>
+          <div class="field">
+            <label for="custDevice">Device</label>
+            <select id="custDevice"></select>
+          </div>
+          <div class="field" style="min-width: 230px;">
+            <label for="custTargetMode">Matching Mode</label>
+            <select id="custTargetMode">
+              <option value="verify">1:1 or 1:N Custom Uploaded Gallery</option>
+              <option value="scface_test">Rank Against SCface Test Gallery</option>
+              <option value="scface_dev">Rank Against SCface Dev Gallery</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <h3>1. Probe Photo &amp; Optional 4-Landmark Alignment</h3>
+            <div class="controls">
+              <input type="file" id="probeFile" accept="image/*" />
+              <button class="btn" id="undoLmBtn">Undo Point</button>
+              <button class="btn" id="clearLmBtn">Clear Points</button>
+            </div>
+            <p class="muted" id="lmHint" style="margin: 0 0 8px;">
+              Upload any photo. For unaligned photos, click <strong>4 landmarks</strong> in order:
+              <span style="color:#dc2626;font-weight:700">1. Left Eye</span> &rarr;
+              <span style="color:#059669;font-weight:700">2. Right Eye</span> &rarr;
+              <span style="color:#0284c7;font-weight:700">3. Nose Tip</span> &rarr;
+              <span style="color:#d97706;font-weight:700">4. Mouth Center</span>.
+              (120&times;120 aligned faces need no clicks.)
+            </p>
+            <div class="canvas-wrap">
+              <canvas id="probeCanvas" class="landmark-canvas" width="280" height="280"></canvas>
+              <div class="aligned-box">
+                <div class="muted" style="font-weight:600;margin-bottom:4px;">Aligned 120&times;120</div>
+                <img id="alignedPreview" alt="Aligned preview" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" />
+                <div class="muted" id="alignedMeta" style="font-size:11.5px;">Waiting for photo</div>
+              </div>
+            </div>
+          </div>
+
+          <div id="customGalleryBox">
+            <h3>2. Comparison / Gallery Photo(s)</h3>
+            <p class="muted" style="margin: 0 0 8px;">
+              Upload 1 photo for <strong>1:1 verification</strong>, or multiple photos for <strong>1:N identification</strong>.
+              Filenames become labels. Unaligned faces are auto center-cropped or use 120&times;120 aligned inputs.
+            </p>
+            <div class="controls">
+              <input type="file" id="galleryFiles" accept="image/*" multiple />
+              <button class="btn" id="clearGalleryBtn">Clear Gallery</button>
+            </div>
+            <div class="gallery-chips" id="galleryChips"></div>
+          </div>
+        </div>
+
+        <div style="margin-top: 16px; display: flex; gap: 10px; align-items: center;">
+          <button class="btn primary" id="runCustomBtn">Run Custom Inference</button>
+          <span class="muted" id="customStatusText"></span>
+        </div>
+      </div>
+
+      <div id="customOutput"></div>
+    </section>
+
+    <!-- ===================== TAB 4: MODELS & SETUP ===================== -->
+    <section class="tab-panel" id="tab-setup">
+      <div class="card">
+        <h2>System &amp; Compute Environment</h2>
+        <div class="grid-3" id="sysCards"></div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>Model Checkpoints (SHA-256 Verified)</span>
+          <button class="btn" id="refreshStatusBtn">Refresh Status</button>
+        </h2>
+        <p class="muted" style="margin-top: 0;">
+          Adapted SCface weights are hosted on the repository's GitHub Latest Release. Public baselines download from their pinned Hugging Face revision. Downloads support automatic resume.
+        </p>
+        <div class="grid-3" id="checkpointCards"></div>
+      </div>
+
+      <div class="card">
+        <h2>SCface Dataset Preparation</h2>
+        <div id="datasetSetupBox"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const STATE = {
+      status: null,
+      results: null,
+      datasetCache: {},
+      activeJobs: {},
+      probeRawDataUrl: null,
+      probeImgObj: null,
+      probeLandmarks: [],
+      customGallery: [],
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function esc(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function fmtBytes(bytes) {
+      if (!bytes) return "0 B";
+      const gib = bytes / (1024 ** 3);
+      if (gib >= 1) return `${gib.toFixed(2)} GiB`;
+      const mib = bytes / (1024 ** 2);
+      return `${mib.toFixed(1)} MiB`;
+    }
+
+    async function api(path, options = {}) {
+      const resp = await fetch(path, options);
+      const data = await resp.json().catch(() => ({ error: `HTTP ${resp.status}` }));
+      if (!resp.ok) throw new Error(data.error || `Request failed (${resp.status})`);
+      return data;
+    }
+
+    // ---- Tab navigation -----------------------------------------------------
+    document.querySelectorAll(".nav button").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    function switchTab(name) {
+      document.querySelectorAll(".nav button").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+      document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${name}`));
+      if (name === "scface") ensureScfaceSplitLoaded();
+    }
+
+    document.querySelectorAll("#resSubtabs button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const sub = btn.dataset.sub;
+        document.querySelectorAll("#resSubtabs button").forEach((b) => b.classList.toggle("active", b.dataset.sub === sub));
+        ["failures", "curves", "routing"].forEach((k) => $(`sub-${k}`).classList.toggle("hidden", k !== sub));
+      });
+    });
+
+    // ---- Load system status -------------------------------------------------
+    async function loadStatus() {
+      const data = await api("/api/status");
+      STATE.status = data;
+
+      // Top hardware pill
+      const sys = data.system;
+      const hwDot = $("hwDot");
+      const hwText = $("hwText");
+      if (!sys.torch_available) {
+        hwDot.className = "dot warn";
+        hwText.textContent = "Results-Only (No PyTorch)";
+      } else if (sys.gpu_name) {
+        hwDot.className = "dot";
+        hwText.textContent = `${sys.recommended_device.toUpperCase()} · ${sys.gpu_name}`;
+      } else {
+        hwDot.className = "dot";
+        hwText.textContent = `CPU · PyTorch ${sys.torch_version}`;
+      }
+
+      // Suites selector
+      const suiteSel = $("resSuite");
+      const prevSuite = suiteSel.value;
+      suiteSel.innerHTML = "";
+      (data.suites.length ? data.suites : ["all"]).forEach((s) => {
+        const opt = document.createElement("option");
+        opt.value = s;
+        opt.textContent = s;
+        suiteSel.appendChild(opt);
+      });
+      if (prevSuite && data.suites.includes(prevSuite)) suiteSel.value = prevSuite;
+
+      // Device selectors
+      const devOpts = ["auto", ...sys.available_devices];
+      ["infDevice", "custDevice"].forEach((id) => {
+        const el = $(id);
+        const cur = el.value || data.default_device || "auto";
+        el.innerHTML = devOpts.map((d) => `<option value="${esc(d)}">${esc(d.toUpperCase())}</option>`).join("");
+        el.value = devOpts.includes(cur) ? cur : "auto";
+      });
+
+      // Checkpoint selectors
+      const installed = data.checkpoints.filter((c) => c.present);
+      const fillModels = (selId, includeNone = false) => {
+        const el = $(selId);
+        const cur = el.value;
+        el.innerHTML = includeNone ? '<option value="">None (Single Model)</option>' : "";
+        data.checkpoints.forEach((c) => {
+          const opt = document.createElement("option");
+          opt.value = c.id;
+          opt.textContent = `${c.name}${c.present ? "" : " [Not Downloaded]"}`;
+          el.appendChild(opt);
+        });
+        if (cur && data.checkpoints.some((c) => c.id === cur)) {
+          el.value = cur;
+        } else if (!includeNone && installed.length) {
+          el.value = installed[0].id;
+        }
+      };
+      fillModels("infModel", false);
+      fillModels("infCompare", true);
+      fillModels("custModel", false);
+
+      renderAlerts();
+      renderSetupTab();
+    }
+
+    function renderAlerts() {
+      const sys = STATE.status.system;
+      const ds = STATE.status.dataset;
+      const hasWeights = STATE.status.checkpoints.some((c) => c.present);
+
+      // SCface tab banner
+      const sAlerts = [];
+      if (!sys.torch_available) {
+        sAlerts.push(`<div class="banner warn"><span><strong>PyTorch is not installed in this Python environment.</strong> Launch via <code>app/run.sh</code> (macOS/Ubuntu) or <code>app\\run.bat</code> (Windows) for live inference.</span></div>`);
+      }
+      if (!hasWeights) {
+        sAlerts.push(`<div class="banner warn"><span><strong>No model checkpoint downloaded yet.</strong> Download the adapted checkpoint (~1.73 GiB) from the GitHub Latest Release.</span><button class="btn primary" onclick="switchTab('setup')">Open Models &amp; Setup</button></div>`);
+      }
+      if (!ds.prepared_ready) {
+        const prepBtn = ds.raw_ready
+          ? `<button class="btn primary" onclick="triggerPrepareDataset()">Prepare data/prepared Now</button>`
+          : `<button class="btn" onclick="switchTab('custom')">Use Custom Face Lab Instead</button>`;
+        sAlerts.push(`<div class="banner warn"><span><strong>Prepared SCface dataset not found at <code>data/prepared</code>.</strong> ${ds.raw_ready ? "Raw <code>data/SCface_database</code> was detected locally — click to align it now." : "You can still browse all experiment results or run inference on custom photos in Custom Face Lab."}</span>${prepBtn}</div>`);
+      }
+      $("scfaceAlert").innerHTML = sAlerts.join("");
+
+      // Custom lab tab banner
+      const cAlerts = [];
+      if (!sys.torch_available) {
+        cAlerts.push(`<div class="banner warn"><span><strong>PyTorch is not installed.</strong> Alignment preview works now; install PyTorch via <code>app/run.sh</code> or <code>app\\run.bat</code> to run FaceMoE inference.</span></div>`);
+      } else if (!hasWeights) {
+        cAlerts.push(`<div class="banner warn"><span><strong>Download a checkpoint first</strong> to compute FaceMoE similarity scores.</span><button class="btn primary" onclick="switchTab('setup')">Download Weights</button></div>`);
+      }
+      $("customAlert").innerHTML = cAlerts.join("");
+    }
+
+    // ---- Results Explorer ---------------------------------------------------
+    async function loadResults() {
+      const suite = $("resSuite").value || "all";
+      const split = $("resSplit").value || "test";
+      try {
+        const data = await api(`/api/results?suite=${encodeURIComponent(suite)}&split=${encodeURIComponent(split)}`);
+        STATE.results = data;
+        renderResults(data);
+      } catch (err) {
+        $("kpiGrid").innerHTML = `<div class="banner bad"><span>${esc(err.message)}</span></div>`;
+      }
+    }
+
+    function renderResults(data) {
+      const models = data.models || [];
+      const best = models.reduce((acc, m) => {
+        const r1 = m.metrics?.overall?.rank1_percent ?? -1;
+        return r1 > (acc?.metrics?.overall?.rank1_percent ?? -1) ? m : acc;
+      }, null);
+      const zs = models.find((m) => m.name === "zero_shot");
+      const partialMean = data.seed_summaries?.partial?.overall?.rank1_percent;
+      const partialD1 = data.seed_summaries?.partial?.distance_1?.rank1_percent;
+      const delta = (partialMean && zs) ? (partialMean.mean - zs.metrics.overall.rank1_percent) : null;
+
+      const env = data.environment || {};
+      $("resEnvSummary").textContent = env.gpu ? `Recorded on ${env.gpu} · PyTorch ${env.torch || ""}` : "";
+
+      const kpis = [
+        {
+          label: `Best ${data.split.toUpperCase()} Rank-1`,
+          val: best ? `${best.metrics.overall.rank1_percent.toFixed(2)}%` : "—",
+          sub: best ? `${best.name} (${best.error_count} error${best.error_count === 1 ? "" : "s"} / ${best.metrics.overall.probes} probes)` : "",
+        },
+        {
+          label: "Partial 3-Seed Mean",
+          val: partialMean ? `${partialMean.mean.toFixed(2)}% ± ${(partialMean.sample_std ?? 0).toFixed(2)}` : "—",
+          sub: delta !== null ? `${delta >= 0 ? "+" : ""}${delta.toFixed(2)} pp vs TinyFace Zero-Shot` : "Subject-disjoint adaptation",
+        },
+        {
+          label: "Hardest Distance (4.2 m)",
+          val: best?.metrics?.distance_1 ? `${best.metrics.distance_1.rank1_percent.toFixed(2)}%` : "—",
+          sub: partialD1 ? `3-seed mean: ${partialD1.mean.toFixed(2)}% ± ${(partialD1.sample_std ?? 0).toFixed(2)} (vs ${zs?.metrics?.distance_1?.rank1_percent?.toFixed(2) ?? "—"}% zero-shot)` : "",
+        },
+        {
+          label: "FaceMoE Architecture",
+          val: "464M / 339M",
+          sub: "Total stored / Active per token (N=3, k=2 experts)",
+        },
+      ];
+      $("kpiGrid").innerHTML = kpis.map((k) => `
+        <div class="kpi">
+          <div class="kpi-label">${esc(k.label)}</div>
+          <div class="kpi-val">${esc(k.val)}</div>
+          <div class="kpi-sub">${esc(k.sub)}</div>
+        </div>`).join("");
+
+      // Table
+      const tbody = $("metricsTable").querySelector("tbody");
+      tbody.innerHTML = models.map((m) => {
+        const ov = m.metrics?.overall || {};
+        const d1 = m.metrics?.distance_1 || {};
+        const d2 = m.metrics?.distance_2 || {};
+        const d3 = m.metrics?.distance_3 || {};
+        const isBest = best && m.name === best.name;
+        const bar = (val) => val != null
+          ? `<div style="display:flex;align-items:center;gap:8px;"><span>${val.toFixed(2)}%</span><div class="bar-track"><div class="bar-fill ${val >= 99.5 ? "good" : ""}" style="width:${Math.max(0, Math.min(100, val))}%"></div></div></div>`
+          : "—";
+        return `
+          <tr class="${isBest ? "highlight" : ""}">
+            <td>${esc(m.name)} ${isBest ? '<span class="badge good">Best</span>' : ""}</td>
+            <td>${m.selected_epoch ?? "—"}</td>
+            <td>${bar(ov.rank1_percent)}</td>
+            <td>${ov.rank5_percent != null ? ov.rank5_percent.toFixed(2) + "%" : "—"}</td>
+            <td>${d1.rank1_percent != null ? d1.rank1_percent.toFixed(2) + "%" : "—"}</td>
+            <td>${d2.rank1_percent != null ? d2.rank1_percent.toFixed(2) + "%" : "—"}</td>
+            <td>${d3.rank1_percent != null ? d3.rank1_percent.toFixed(2) + "%" : "—"}</td>
+            <td><span class="badge ${m.error_count <= 2 ? "good" : m.error_count <= 8 ? "warn" : "bad"}">${m.error_count}</span></td>
+            <td>${m.latency_ms_mean != null ? m.latency_ms_mean.toFixed(1) : "—"}</td>
+          </tr>`;
+      }).join("");
+
+      // Populate Failure Model & Routing Model selectors
+      const modelOptions = models.map((m) => `<option value="${esc(m.name)}">${esc(m.name)} (${m.error_count} errors)</option>`).join("");
+      $("failModel").innerHTML = modelOptions;
+      $("routeModel").innerHTML = models.map((m) => `<option value="${esc(m.name)}">${esc(m.name)}</option>`).join("");
+      if (models.some((m) => m.name === "zero_shot")) $("failModel").value = "zero_shot";
+      if (models.some((m) => m.name === "partial_seed_2")) $("routeModel").value = "partial_seed_2";
+
+      // Populate Quick-Pick Hard Cases on Inference Tab (from zero_shot test errors)
+      if (data.split === "test" && zs && zs.errors) {
+        const hardSel = $("infHardCase");
+        hardSel.innerHTML = '<option value="">Select a challenging probe...</option>' +
+          zs.errors.map((e) => `<option value="${esc(e.path)}">${esc(e.subject_id)} cam${e.camera} (${e.distance_m}m) — ZS predicted ${esc(e.predicted_id)}</option>`).join("");
+      }
+
+      renderFailures();
+      renderCurves();
+      renderRoutingPanel();
+    }
+
+    function renderFailures() {
+      const data = STATE.results;
+      if (!data) return;
+      const name = $("failModel").value;
+      const model = data.models.find((m) => m.name === name);
+      if (!model) return;
+      $("failCountText").textContent = `${model.error_count} total Rank-1 error(s) on ${data.split.toUpperCase()} · showing ${model.failure_panels.length} saved panel(s)`;
+      if (!model.failure_panels.length) {
+        $("failureGrid").innerHTML = `<div class="banner good"><span>No Rank-1 failure panels for ${esc(name)} on ${esc(data.split)}.</span></div>`;
+        return;
+      }
+      $("failureGrid").innerHTML = model.failure_panels.map((f) => {
+        const imgUrl = `/api/results/file?suite=${encodeURIComponent(data.suite)}&path=${encodeURIComponent(f.panel_path)}`;
+        return `
+          <figure class="svg-card" style="margin:0;">
+            <img src="${imgUrl}" alt="Failure ${esc(f.probe)}" loading="lazy" />
+            <figcaption>
+              <div>
+                <strong>${esc(f.true_id)}</strong> &rarr; pred <strong>${esc(f.predicted_id)}</strong> (${f.distance_m} m)<br/>
+                <span class="mono">true ${f.true_cosine.toFixed(3)} vs pred ${f.predicted_cosine.toFixed(3)}</span>
+              </div>
+              <button class="btn" onclick="jumpToProbe('${esc(data.split)}','${esc(f.probe)}')">Test Live</button>
+            </figcaption>
+          </figure>`;
+      }).join("");
+    }
+
+    function renderCurves() {
+      const data = STATE.results;
+      if (!data) return;
+      const stage = $("curveStage").value;
+      const plots = (data.training_plots || []).filter((p) => stage === "all" || p.name.startsWith(stage + "_"));
+      if (!plots.length) {
+        $("curveGrid").innerHTML = `<p class="muted">No SVG training curves found in this results suite.</p>`;
+        return;
+      }
+      $("curveGrid").innerHTML = plots.map((p) => {
+        const url = `/api/results/file?suite=${encodeURIComponent(data.suite)}&path=${encodeURIComponent(p.path)}`;
+        const title = p.name.replace(".svg", "").replaceAll("_", " ");
+        return `
+          <figure class="svg-card" style="margin:0;">
+            <img src="${url}" alt="${esc(title)}" loading="lazy" />
+            <figcaption><span>${esc(title)}</span></figcaption>
+          </figure>`;
+      }).join("");
+    }
+
+    function renderRoutingPanel() {
+      const data = STATE.results;
+      if (!data) return;
+      const modelName = $("routeModel").value;
+      const group = $("routeGroup").value;
+      const model = data.models.find((m) => m.name === modelName);
+      const summary = model?.routing_summary?.[group];
+      if (summary) {
+        const [f0, f1, f2] = summary.mean_fraction;
+        $("routingSummaryBars").innerHTML = `
+          <div class="routing-legend">
+            <span><span class="swatch" style="background:var(--e0)"></span>Expert 0: ${(f0 * 100).toFixed(1)}%</span>
+            <span><span class="swatch" style="background:var(--e1)"></span>Expert 1: ${(f1 * 100).toFixed(1)}%</span>
+            <span><span class="swatch" style="background:var(--e2)"></span>Expert 2: ${(f2 * 100).toFixed(1)}%</span>
+            <span class="muted">(Mean across ${summary.num_layers} MoE blocks)</span>
+          </div>
+          <div class="stacked-bar" style="height:16px;">
+            <div class="e0" style="width:${f0 * 100}%"></div>
+            <div class="e1" style="width:${f1 * 100}%"></div>
+            <div class="e2" style="width:${f2 * 100}%"></div>
+          </div>`;
+      } else {
+        $("routingSummaryBars").innerHTML = "";
+      }
+      const svgName = `routing_${data.split}_${modelName}_${group}.svg`;
+      const found = (data.routing_plots || []).find((p) => p.name === svgName);
+      if (found) {
+        const url = `/api/results/file?suite=${encodeURIComponent(data.suite)}&path=${encodeURIComponent(found.path)}`;
+        $("routingSvgWrap").innerHTML = `<img src="${url}" alt="${esc(svgName)}" />`;
+      } else {
+        $("routingSvgWrap").innerHTML = `<p class="muted">No spatial routing SVG found for ${esc(svgName)}.</p>`;
+      }
+    }
+
+    window.jumpToProbe = async function (split, probePath) {
+      switchTab("scface");
+      $("infSplit").value = split;
+      $("infDist").value = "all";
+      await ensureScfaceSplitLoaded();
+      $("infProbe").value = probePath;
+    };
+
+    // ---- SCface Live Inference ----------------------------------------------
+    async function ensureScfaceSplitLoaded() {
+      const split = $("infSplit").value || "test";
+      if (!STATE.status?.dataset?.prepared_ready) {
+        $("infProbe").innerHTML = '<option value="">Prepared dataset not available</option>';
+        return;
+      }
+      if (!STATE.datasetCache[split]) {
+        STATE.datasetCache[split] = await api(`/api/dataset/list?split=${encodeURIComponent(split)}`);
+      }
+      populateProbeList();
+    }
+
+    function populateProbeList() {
+      const split = $("infSplit").value || "test";
+      const dist = $("infDist").value || "all";
+      const ds = STATE.datasetCache[split];
+      if (!ds) return;
+      const filtered = ds.probes.filter((p) => dist === "all" || String(p.distance) === dist);
+      const sel = $("infProbe");
+      const prev = sel.value;
+      sel.innerHTML = filtered.map((p) =>
+        `<option value="${esc(p.path)}">Subject ${esc(p.subject_id)} · cam${p.camera} · ${p.distance_m} m</option>`
+      ).join("");
+      if (prev && filtered.some((p) => p.path === prev)) sel.value = prev;
+    }
+
+    function renderRoutingBarsHtml(routing) {
+      if (!routing || !routing.layers || !routing.layers.length) return "";
+      const [m0, m1, m2] = routing.mean_fractions;
+      const rows = routing.layers.map((l) => {
+        const [a, b, c] = l.fractions;
+        return `
+          <div class="routing-row">
+            <span class="mono">${esc(l.layer)}</span>
+            <div class="stacked-bar">
+              <div class="e0" style="width:${a * 100}%"></div>
+              <div class="e1" style="width:${b * 100}%"></div>
+              <div class="e2" style="width:${c * 100}%"></div>
+            </div>
+            <span class="mono">${(a * 100).toFixed(0)}% / ${(b * 100).toFixed(0)}% / ${(c * 100).toFixed(0)}%</span>
+          </div>`;
+      }).join("");
+      return `
+        <details style="margin-top:14px;">
+          <summary style="cursor:pointer;font-weight:700;font-size:13.5px;">
+            Live MoE Routing Across ${routing.layers.length} Blocks
+            <span class="muted" style="font-weight:500;">(Mean: E0 ${(m0 * 100).toFixed(1)}% · E1 ${(m1 * 100).toFixed(1)}% · E2 ${(m2 * 100).toFixed(1)}%)</span>
+          </summary>
+          <div style="margin-top:10px;">
+            <div class="routing-legend">
+              <span><span class="swatch" style="background:var(--e0)"></span>Expert 0</span>
+              <span><span class="swatch" style="background:var(--e1)"></span>Expert 1</span>
+              <span><span class="swatch" style="background:var(--e2)"></span>Expert 2</span>
+            </div>
+            ${rows}
+          </div>
+        </details>`;
+    }
+
+    function renderScfaceResultCard(res) {
+      const probeUrl = `/api/dataset/image?path=${encodeURIComponent(res.probe_path)}`;
+      const statusBadge = res.correct_rank1
+        ? `<span class="badge good">Rank-1 Correct</span>`
+        : `<span class="badge bad">Rank-1 Miss (True Rank #${res.true_rank})</span>`;
+      const cards = res.matches.map((m) => {
+        const gUrl = `/api/dataset/image?path=${encodeURIComponent(m.gallery_path)}`;
+        const pct = Math.max(0, Math.min(100, (m.cosine + 1) * 50));
+        return `
+          <div class="match-card ${m.is_true ? "true-match" : ""}">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span class="badge ${m.rank === 1 ? (m.is_true ? "good" : "bad") : "neutral"}">#${m.rank}</span>
+              ${m.is_true ? '<span class="badge good">Ground Truth</span>' : ""}
+            </div>
+            <img src="${gUrl}" alt="Gallery ${esc(m.subject_id)}" />
+            <div style="font-weight:700;">Subject ${esc(m.subject_id)}</div>
+            <div class="mono" style="margin:2px 0 6px;">cos = ${m.cosine.toFixed(4)}</div>
+            <div class="bar-track"><div class="bar-fill ${m.is_true ? "good" : ""}" style="width:${pct}%"></div></div>
+          </div>`;
+      }).join("");
+
+      return `
+        <div class="card">
+          <h2>
+            <span>${esc(res.model_name)}</span>
+            <span>${statusBadge}</span>
+          </h2>
+          <div class="probe-hero">
+            <img src="${probeUrl}" alt="Probe" />
+            <div>
+              <div style="font-weight:700;font-size:15px;">Probe: Subject ${esc(res.true_subject_id)} ${res.camera ? `· Camera ${res.camera}` : ""} ${res.distance_m ? `· ${res.distance_m} m` : ""}</div>
+              <div class="muted" style="margin-top:4px;">
+                Split: <strong>${esc(res.split.toUpperCase())}</strong> (${res.gallery_size} gallery identities) ·
+                Device: <strong>${esc(res.device)}</strong> ·
+                Forward latency: <strong>${res.latency_ms.toFixed(1)} ms</strong> ·
+                Gallery cache: <strong>${res.gallery_cached ? "hit" : "computed & cached"}</strong>
+              </div>
+              <div class="mono" style="margin-top:4px;">True identity cosine: ${res.true_cosine != null ? res.true_cosine.toFixed(4) : "—"} (Rank #${res.true_rank ?? "—"})</div>
+            </div>
+          </div>
+          <div class="match-list">${cards}</div>
+          ${renderRoutingBarsHtml(res.routing)}
+        </div>`;
+    }
+
+    async function runScfaceInference() {
+      const modelId = $("infModel").value;
+      const compareId = $("infCompare").value;
+      const split = $("infSplit").value;
+      const probePath = $("infProbe").value;
+      const device = $("infDevice").value;
+      const topK = Number($("infTopK").value || 5);
+      if (!probePath) {
+        $("scfaceOutput").innerHTML = `<div class="banner warn"><span>Select a prepared SCface probe first.</span></div>`;
+        return;
+      }
+      const btn = $("runScfaceBtn");
+      btn.disabled = true;
+      $("scfaceOutput").innerHTML = `<div class="card"><span class="spinner"></span>Running FaceMoE inference${compareId ? " (primary + comparison model)" : ""}... First load of a 1.73 GiB checkpoint may take a few seconds.</div>`;
+      try {
+        const payload = { model_id: modelId, split, probe_path: probePath, top_k: topK, device };
+        const primary = await api("/api/infer/scface", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        let html = renderScfaceResultCard(primary);
+        if (compareId && compareId !== modelId) {
+          const secondary = await api("/api/infer/scface", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...payload, model_id: compareId }),
+          });
+          html = `<div class="grid-2">${html}${renderScfaceResultCard(secondary)}</div>`;
+        }
+        $("scfaceOutput").innerHTML = html;
+      } catch (err) {
+        $("scfaceOutput").innerHTML = `<div class="banner bad"><span>${esc(err.message)}</span></div>`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // ---- Custom Face Lab & 4-Landmark Canvas --------------------------------
+    const LM_COLORS = ["#ef4444", "#22c55e", "#06b6d4", "#f59e0b"];
+    const LM_NAMES = ["Left Eye", "Right Eye", "Nose Tip", "Mouth Center"];
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error("Failed to read image file."));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function drawProbeCanvas() {
+      const canvas = $("probeCanvas");
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      const img = STATE.probeImgObj;
+      if (!img) {
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "13px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("Upload a probe photo", canvas.width / 2, canvas.height / 2);
+        return;
+      }
+      const scale = Math.min(canvas.width / img.width, canvas.height / img.height);
+      const drawW = img.width * scale;
+      const drawH = img.height * scale;
+      const offX = (canvas.width - drawW) / 2;
+      const offY = (canvas.height - drawH) / 2;
+      ctx.drawImage(img, offX, offY, drawW, drawH);
+
+      STATE.probeLandmarks.forEach(([x, y], i) => {
+        const cx = offX + x * scale;
+        const cy = offY + y * scale;
+        ctx.strokeStyle = LM_COLORS[i];
+        ctx.fillStyle = LM_COLORS[i];
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.font = "bold 11px sans-serif";
+        ctx.fillText(`${i + 1}`, cx + 7, cy - 5);
+      });
+    }
+
+    async function refreshAlignedPreview() {
+      if (!STATE.probeRawDataUrl) return;
+      const landmarks = STATE.probeLandmarks.length === 4 ? STATE.probeLandmarks : null;
+      try {
+        const res = await api("/api/align", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ image: STATE.probeRawDataUrl, landmarks }),
+        });
+        $("alignedPreview").src = res.preview;
+        const m = res.meta;
+        $("alignedMeta").textContent = `${m.alignment.replaceAll("_", " ")} (${m.original_size[0]}×${m.original_size[1]} → 120×120)`;
+      } catch (err) {
+        $("alignedMeta").textContent = err.message;
+      }
+    }
+
+    $("probeCanvas").addEventListener("click", async (ev) => {
+      const img = STATE.probeImgObj;
+      if (!img || STATE.probeLandmarks.length >= 4) return;
+      const canvas = $("probeCanvas");
+      const rect = canvas.getBoundingClientRect();
+      const clickX = (ev.clientX - rect.left) * (canvas.width / rect.width);
+      const clickY = (ev.clientY - rect.top) * (canvas.height / rect.height);
+      const scale = Math.min(canvas.width / img.width, canvas.height / img.height);
+      const offX = (canvas.width - img.width * scale) / 2;
+      const offY = (canvas.height - img.height * scale) / 2;
+      const ix = (clickX - offX) / scale;
+      const iy = (clickY - offY) / scale;
+      if (ix < 0 || iy < 0 || ix > img.width || iy > img.height) return;
+      STATE.probeLandmarks.push([ix, iy]);
+      drawProbeCanvas();
+      if (STATE.probeLandmarks.length === 4) {
+        await refreshAlignedPreview();
+      }
+    });
+
+    $("probeFile").addEventListener("change", async (ev) => {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      const dataUrl = await readFileAsDataUrl(file);
+      STATE.probeRawDataUrl = dataUrl;
+      STATE.probeLandmarks = [];
+      const img = new Image();
+      img.onload = async () => {
+        STATE.probeImgObj = img;
+        drawProbeCanvas();
+        await refreshAlignedPreview();
+      };
+      img.src = dataUrl;
+    });
+
+    $("undoLmBtn").addEventListener("click", async () => {
+      STATE.probeLandmarks.pop();
+      drawProbeCanvas();
+      await refreshAlignedPreview();
+    });
+
+    $("clearLmBtn").addEventListener("click", async () => {
+      STATE.probeLandmarks = [];
+      drawProbeCanvas();
+      await refreshAlignedPreview();
+    });
+
+    function renderGalleryChips() {
+      const wrap = $("galleryChips");
+      if (!STATE.customGallery.length) {
+        wrap.innerHTML = `<span class="muted">No custom gallery photos added yet.</span>`;
+        return;
+      }
+      wrap.innerHTML = STATE.customGallery.map((g, i) => `
+        <div class="gallery-chip">
+          <img src="${g.image}" alt="${esc(g.label)}" />
+          <span>${esc(g.label)}</span>
+          <button title="Remove" onclick="removeGalleryItem(${i})">&times;</button>
+        </div>`).join("");
+    }
+
+    window.removeGalleryItem = function (idx) {
+      STATE.customGallery.splice(idx, 1);
+      renderGalleryChips();
+    };
+
+    $("galleryFiles").addEventListener("change", async (ev) => {
+      const files = Array.from(ev.target.files || []);
+      for (const f of files) {
+        const dataUrl = await readFileAsDataUrl(f);
+        STATE.customGallery.push({ label: f.name.replace(/\.[^.]+$/, ""), image: dataUrl });
+      }
+      renderGalleryChips();
+      ev.target.value = "";
+    });
+
+    $("clearGalleryBtn").addEventListener("click", () => {
+      STATE.customGallery = [];
+      renderGalleryChips();
+    });
+
+    $("custTargetMode").addEventListener("change", () => {
+      $("customGalleryBox").classList.toggle("hidden", $("custTargetMode").value !== "verify");
+    });
+
+    async function runCustomInference() {
+      if (!STATE.probeRawDataUrl) {
+        $("customOutput").innerHTML = `<div class="banner warn"><span>Upload a probe photo first.</span></div>`;
+        return;
+      }
+      const mode = $("custTargetMode").value;
+      const targetMode = mode === "verify" ? "verify" : "scface";
+      const scfaceSplit = mode === "scface_dev" ? "dev" : "test";
+      if (targetMode === "verify" && !STATE.customGallery.length) {
+        $("customOutput").innerHTML = `<div class="banner warn"><span>Upload at least one comparison/gallery photo (or switch Matching Mode to SCface Gallery).</span></div>`;
+        return;
+      }
+
+      const btn = $("runCustomBtn");
+      btn.disabled = true;
+      $("customOutput").innerHTML = `<div class="card"><span class="spinner"></span>Running FaceMoE inference...</div>`;
+      try {
+        const res = await api("/api/infer/custom", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model_id: $("custModel").value,
+            device: $("custDevice").value,
+            probe_image: STATE.probeRawDataUrl,
+            probe_landmarks: STATE.probeLandmarks.length === 4 ? STATE.probeLandmarks : null,
+            target_mode: targetMode,
+            scface_split: scfaceSplit,
+            gallery_items: targetMode === "verify" ? STATE.customGallery : null,
+            top_k: 5,
+          }),
+        });
+
+        const cards = res.matches.map((m) => {
+          const imgSrc = m.source === "scface"
+            ? `/api/dataset/image?path=${encodeURIComponent(m.gallery_path)}`
+            : m.preview;
+          const pct = Math.max(0, Math.min(100, (m.cosine + 1) * 50));
+          return `
+            <div class="match-card ${m.rank === 1 ? "true-match" : ""}">
+              <span class="badge ${m.rank === 1 ? "accent" : "neutral"}">#${m.rank}</span>
+              <img src="${imgSrc}" alt="${esc(m.label)}" />
+              <div style="font-weight:700;">${esc(m.label)}</div>
+              <div class="mono" style="margin:2px 0 6px;">cos = ${m.cosine.toFixed(4)}</div>
+              <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+            </div>`;
+        }).join("");
+
+        $("customOutput").innerHTML = `
+          <div class="card">
+            <h2>
+              <span>Custom Inference Results — ${esc(res.model_name)}</span>
+              <span class="badge accent">${esc(res.device)} · ${res.latency_ms.toFixed(1)} ms</span>
+            </h2>
+            <div class="probe-hero">
+              <img src="${res.probe_preview}" alt="Aligned probe" />
+              <div>
+                <div style="font-weight:700;">Aligned Probe (120&times;120)</div>
+                <div class="muted">Alignment: ${esc(res.probe_alignment.alignment.replaceAll("_", " "))}</div>
+                <div class="muted">Scores are L2-normalized cosine similarities in [-1, 1] (closed-set ranking, uncalibrated).</div>
+              </div>
+            </div>
+            <div class="match-list">${cards}</div>
+            ${renderRoutingBarsHtml(res.routing)}
+          </div>`;
+      } catch (err) {
+        $("customOutput").innerHTML = `<div class="banner bad"><span>${esc(err.message)}</span></div>`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // ---- Models & Setup Tab -------------------------------------------------
+    function renderSetupTab() {
+      const s = STATE.status;
+      if (!s) return;
+      const sys = s.system;
+      $("sysCards").innerHTML = `
+        <div class="kpi">
+          <div class="kpi-label">Operating System</div>
+          <div class="kpi-val" style="font-size:18px;">${esc(sys.os)} (${esc(sys.machine)})</div>
+          <div class="kpi-sub">Python ${esc(sys.python)}</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">PyTorch Runtime</div>
+          <div class="kpi-val" style="font-size:18px;">${sys.torch_available ? esc(sys.torch_version) : "Not Installed"}</div>
+          <div class="kpi-sub">Devices: ${esc(sys.available_devices.join(", "))}</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Accelerator</div>
+          <div class="kpi-val" style="font-size:18px;">${esc(sys.gpu_name || "CPU")}</div>
+          <div class="kpi-sub">Recommended: ${esc(sys.recommended_device.toUpperCase())}</div>
+        </div>`;
+
+      $("checkpointCards").innerHTML = s.checkpoints.map((c) => {
+        const job = Object.values(STATE.activeJobs).find((j) => j.kind === "download_weight" && j.target === c.id);
+        const statusBadge = c.present
+          ? '<span class="badge good">Installed</span>'
+          : (job && job.status === "running"
+            ? '<span class="badge accent">Downloading...</span>'
+            : '<span class="badge neutral">Not Downloaded</span>');
+
+        let actionHtml = "";
+        if (c.present) {
+          actionHtml = `<div class="mono" style="margin-top:8px;color:var(--good);">weights/${esc(c.relative_path)}</div>`;
+        } else if (c.downloadable) {
+          const disabled = job && job.status === "running" ? "disabled" : "";
+          actionHtml = `<button class="btn primary" style="margin-top:10px;" ${disabled} onclick="startWeightDownload('${esc(c.id)}')">Download (${fmtBytes(c.size_bytes)})</button>`;
+        }
+
+        let progHtml = "";
+        if (job) {
+          const cls = job.status === "error" ? "bad" : (job.status === "done" ? "good" : "");
+          progHtml = `
+            <div class="progress-bar"><div style="width:${job.percent || 0}%;background:${job.status === "error" ? "var(--bad)" : "var(--accent)"}"></div></div>
+            <div class="muted ${cls}" style="font-size:12px;">${esc(job.message || job.error || "")}</div>`;
+        }
+
+        return `
+          <div class="kpi" style="display:flex;flex-direction:column;justify-content:space-between;">
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
+                <span class="badge accent">${esc(c.tag)}</span>
+                ${statusBadge}
+              </div>
+              <div style="font-weight:700;font-size:14.5px;margin-bottom:4px;">${esc(c.name)}</div>
+              <div class="muted" style="margin-bottom:6px;">${esc(c.summary)}</div>
+              <div class="muted" style="font-size:12px;">Source: <strong>${esc(c.source_label)}</strong> · ${fmtBytes(c.size_bytes)}</div>
+              ${c.expected_sha256 ? `<div class="mono" style="color:var(--muted);margin-top:3px;">SHA-256: ${esc(c.expected_sha256.slice(0, 16))}…</div>` : ""}
+            </div>
+            <div>${progHtml}${actionHtml}</div>
+          </div>`;
+      }).join("");
+
+      // Dataset box
+      const ds = s.dataset;
+      const prepJob = Object.values(STATE.activeJobs).find((j) => j.kind === "prepare_dataset");
+      let dsHtml = "";
+      if (ds.prepared_ready) {
+        dsHtml = `<div class="banner good"><span><strong>Prepared SCface is ready</strong> at <code>data/prepared</code> (Dev: ${ds.splits.dev?.gallery} gallery / ${ds.splits.dev?.probes} probes · Test: ${ds.splits.test?.gallery} gallery / ${ds.splits.test?.probes} probes).</span></div>`;
+      } else if (ds.raw_ready) {
+        dsHtml = `<div class="banner warn"><span>Raw <code>data/SCface_database</code> detected, but <code>data/prepared</code> has not been generated yet.</span><button class="btn primary" ${prepJob && prepJob.status === "running" ? "disabled" : ""} onclick="triggerPrepareDataset()">Prepare SCface Dataset</button></div>`;
+      } else {
+        dsHtml = `<div class="banner"><span><strong>SCface dataset is optional.</strong> Results Explorer and Custom Face Lab work without it. To enable SCface live probe inference, download SCface to <code>data/SCface_database</code> (via <code>python preprocess.py --download data</code> or Kaggle) and prepare it with <code>python preprocess.py</code>.</span></div>`;
+      }
+      if (prepJob) {
+        dsHtml += `<div class="muted">${esc(prepJob.message || prepJob.error || "")}</div>`;
+      }
+      $("datasetSetupBox").innerHTML = dsHtml;
+    }
+
+    async function pollJob(job) {
+      STATE.activeJobs[job.id] = job;
+      renderSetupTab();
+      while (job.status === "running" || job.status === "queued") {
+        await new Promise((r) => setTimeout(r, 800));
+        job = await api(`/api/jobs/${encodeURIComponent(job.id)}`);
+        STATE.activeJobs[job.id] = job;
+        renderSetupTab();
+      }
+      await loadStatus();
+    }
+
+    window.startWeightDownload = async function (modelId) {
+      try {
+        const job = await api("/api/weights/download", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ model_id: modelId }),
+        });
+        await pollJob(job);
+      } catch (err) {
+        alert(err.message);
+      }
+    };
+
+    window.triggerPrepareDataset = async function () {
+      try {
+        const res = await api("/api/dataset/prepare", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+        if (res.id) await pollJob(res);
+        else await loadStatus();
+      } catch (err) {
+        alert(err.message);
+      }
+    };
+
+    // ---- Event bindings & boot ----------------------------------------------
+    $("resSuite").addEventListener("change", loadResults);
+    $("resSplit").addEventListener("change", loadResults);
+    $("resReload").addEventListener("click", loadResults);
+    $("failModel").addEventListener("change", renderFailures);
+    $("curveStage").addEventListener("change", renderCurves);
+    $("routeModel").addEventListener("change", renderRoutingPanel);
+    $("routeGroup").addEventListener("change", renderRoutingPanel);
+    $("infSplit").addEventListener("change", ensureScfaceSplitLoaded);
+    $("infDist").addEventListener("change", populateProbeList);
+    $("infHardCase").addEventListener("change", async () => {
+      const path = $("infHardCase").value;
+      if (!path) return;
+      $("infSplit").value = "test";
+      $("infDist").value = "all";
+      await ensureScfaceSplitLoaded();
+      $("infProbe").value = path;
+    });
+    $("runScfaceBtn").addEventListener("click", runScfaceInference);
+    $("runCustomBtn").addEventListener("click", runCustomInference);
+    $("refreshStatusBtn").addEventListener("click", loadStatus);
+
+    (async function boot() {
+      drawProbeCanvas();
+      renderGalleryChips();
+      await loadStatus();
+      await loadResults();
+    })();
+  </script>
+</body>
+</html>

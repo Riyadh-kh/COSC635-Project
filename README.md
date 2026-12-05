@@ -4,9 +4,88 @@ TinyFace zero-shot identification, classifier warm-up and subject-disjoint
 adaptation on SCface. The default experiment follows the assignment, including
 three seeds, Development selection, distance metrics and a separate final Test suite.
 
+## Quick Start: Install with Your Favorite AI Agent
+
+Want the fastest zero-friction setup on **macOS, Windows, or Ubuntu**? Copy and
+paste the prompt below into **Claude Code, Cursor, Codex, Antigravity, GitHub
+Copilot**, or any terminal-capable AI coding agent:
+
+```text
+Set up and launch the FaceMoE on SCface inference & results GUI on my machine
+from https://github.com/Riyadh-kh/COSC635-Project.git (if we are not already
+inside this repository, clone it first and cd into it).
+
+Follow these exact rules:
+1. Do NOT edit source files, pyproject.toml, or uv.lock.
+2. Detect my OS (macOS, Windows, or Ubuntu/Linux) and check whether an NVIDIA
+   GPU is available (`nvidia-smi`).
+3. Ensure `uv` is installed (install it with the official Astral installer if
+   missing — no admin/sudo needed), install Python 3.12 (`uv python install 3.12`),
+   and sync the locked environment:
+   - Use `uv sync --locked --extra cu128` on Windows/Linux with an NVIDIA GPU.
+   - Use `uv sync --locked --extra cpu` on macOS (Apple Silicon MPS is used
+     automatically at runtime) or any machine without an NVIDIA GPU.
+4. Download the adapted best checkpoint from the GitHub Latest Release to
+   `weights/all/partial/seed_2/best.pt` and verify its SHA-256 equals
+   `59478861ab2f3ca5503d24e599eef773599d229ab44bdf2278110c58334eeae2`:
+   URL: https://github.com/Riyadh-kh/COSC635-Project/releases/latest/download/partial_seed_2_best.pt
+   (You can also pass `--download-default` to `app/server.py` to download and
+   verify it automatically with resume support.)
+5. Run the unit tests (`uv run --locked --extra <cpu|cu128> python -m unittest discover -s tests -v`)
+   and confirm they pass.
+6. Launch the GUI (`uv run --locked --extra <cpu|cu128> python app/server.py`)
+   and tell me the local URL (default http://127.0.0.1:7860) once it is up.
+7. Do NOT attempt to bypass Kaggle authentication for SCface. Results Explorer
+   and Custom Face Lab work immediately without SCface; if I want live SCface
+   probe inference too, ask me where `SCface_database` is or help me run
+   `python preprocess.py --raw data/SCface_database --output data/prepared`.
+```
+
+## Quick Start: Cross-Platform GUI (macOS, Windows, Ubuntu)
+
+No Python or PyTorch pre-installed? The launchers in `app/` automatically
+install `uv`, fetch Python 3.12, sync the locked environment (`cu128` on NVIDIA
+GPUs, `cpu`/MPS elsewhere), and open the local web GUI at
+`http://127.0.0.1:7860`:
+
+- **Windows:** double-click `app\run.bat` or run in PowerShell/CMD:
+  ```powershell
+  app\run.bat --download-default
+  ```
+- **macOS (Apple Silicon & Intel):** double-click `app/run.command` in Finder, or run:
+  ```bash
+  ./app/run.sh --download-default
+  ```
+- **Ubuntu / Linux:**
+  ```bash
+  ./app/run.sh --download-default
+  ```
+
+Pass `--download-default` on first run to automatically download and SHA-256
+verify the best adapted checkpoint (`partial_seed_2_best.pt`, 1.73 GiB,
+**99.845% Test Rank-1 / 99.535% at 4.2 m**) from the
+[GitHub Latest Release](https://github.com/Riyadh-kh/COSC635-Project/releases/latest),
+or download checkpoints on demand inside the GUI's **Models & Setup** tab.
+
+What the GUI provides (zero extra dependencies beyond the locked environment):
+
+- **Results Explorer** *(works immediately, even without PyTorch or weights)*:
+  Dev/Test metrics across all models and distances (4.2 m / 2.6 m / 1.0 m),
+  three-seed mean ± SD, failure-case panels, training/validation curves, and MoE
+  spatial routing maps from `results/all/`.
+- **SCface Inference**: live Top-K closed-set ranking with cached gallery
+  embeddings (single forward pass per probe), side-by-side Adapted vs Zero-Shot
+  comparison, hard-case quick-picker, and live 22-block MoE expert routing.
+- **Custom Face Lab** *(works without SCface)*: upload custom photos for 1:1
+  verification or 1:N identification with an interactive 4-landmark
+  click-to-align canvas using the exact similarity warp from `preprocess.py`.
+- **Models & Setup**: resumable, SHA-256-verified downloads for adapted weights
+  (GitHub Latest Release) and public baselines (TinyFace / BRIAR from Hugging Face).
+
 ## Repository
 
 ```text
+app/                   Cross-platform web GUI (server.py, index.html) & OS launchers
 preprocess.py          Downloads, four-landmark alignment, checkpoint conversion
 train.py               Individual stages and the complete experiment
 evaluate.py            Identification, final suite, benchmarking and reports
@@ -17,7 +96,7 @@ configs/experiment.json
 data/                  Raw and prepared SCface, excluded from Git
 weights/               Downloaded and trained checkpoints, excluded from Git
 results/               Configurations, logs, predictions, reports and plots
-tests/test_pipeline.py
+tests/                 Protocol, integrity, and GUI server unit tests
 docker/
 pyproject.toml
 uv.lock
