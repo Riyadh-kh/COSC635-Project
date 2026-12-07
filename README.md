@@ -6,81 +6,98 @@ TinyFace zero-shot identification and three-seed FaceMoE adaptation on SCface. [
 
 | Method | Description |
 | --- | --- |
-| [AI Agent](#quick-start-install-with-your-favorite-ai-agent) | Let an AI coding agent install and launch FaceMoE for you. |
-| [Shell Launchers](#quick-start-cross-platform-gui-macos-windows-linux) | Automatic setup and launch on macOS, Windows, and Linux. |
-| [Manual Setup](#set-up-python) | Configure the Python environment using uv or pip. |
-| [Docker](#run-the-cli-in-docker) | Run in an isolated CPU or CUDA container. |
-| [Reproduce Experiments](#prepare-and-run) | Prepare datasets, train models, and reproduce results. |
+| [AI Agent](#install-with-your-favorite-ai-agent) | Ask a terminal-capable coding agent to install and launch the demo. |
+| [Standalone Binaries](#standalone-binaries) | Download and run the prebuilt app for your OS. |
+| [Shell Launchers](#shell-launchers) | Start from source with automatic Python and PyTorch setup. |
+| [Manual Setup](#set-up-python) | Set up the Python environment yourself with uv or pip. |
+| [Docker](#run-the-cli-in-docker) | Run the CLI in an isolated CPU or CUDA container. |
+| [Reproduce Experiments](#prepare-and-run) | Prepare data, train models, and reproduce results. |
 
-## Direct Downloads
+## Install with Your Favorite AI Agent
 
-| Artifact | Platform / Runtime | Download |
-| --- | --- | --- |
-| FaceMoE GUI | macOS — CPU / MPS | [Download](MAC_CPU_URL) |
-| FaceMoE GUI | Windows — CPU | [Download](WINDOWS_CPU_URL) |
-| FaceMoE GUI | Windows — NVIDIA CUDA | [Download](WINDOWS_CUDA_URL) |
-| FaceMoE GUI | Linux — CPU | [Download](LINUX_CPU_URL) |
-| FaceMoE GUI | Linux — NVIDIA CUDA | [Download](LINUX_CUDA_URL) |
-| Adapted checkpoint | Partial adaptation — Seed 2 | [Download](CHECKPOINT_URL) |
-
-[All releases](https://github.com/Riyadh-kh/COSC635-Project/releases) · [Build instructions](BUILD.md)
-
-## Quick Start: Install with Your Favorite AI Agent
-
-Want the fastest zero-friction setup on **macOS, Windows, or Ubuntu**? Copy and
-paste the prompt below into **Claude Code, Cursor, Codex, Antigravity, GitHub
-Copilot**, or any terminal-capable AI coding agent:
+Copy this prompt into a terminal-capable coding agent.
 
 ```text
-Set up and launch the FaceMoE on SCface inference & results GUI on my machine
-from https://github.com/Riyadh-kh/COSC635-Project.git (if we are not already
-inside this repository, clone it first and cd into it).
+Set up and launch the FaceMoE on SCface browser app on this machine.
+The project evaluates TinyFace zero-shot face recognition and three-seed
+FaceMoE adaptation on SCface. I want to browse the recorded Dev/Test results
+and try inference with the archived partial adaptation checkpoint (seed 2).
 
-Follow these exact rules:
-1. Do NOT edit source files, pyproject.toml, or uv.lock.
-2. Detect my OS (macOS, Windows, or Ubuntu/Linux) and check whether an NVIDIA
-   GPU is available (`nvidia-smi`).
-3. Ensure `uv` is installed (install it with the official Astral installer if
-   missing — no admin/sudo needed), install Python 3.12 (`uv python install 3.12`),
-   and sync the locked environment:
-   - Use `uv sync --locked --extra cu128` on Windows/Linux with an NVIDIA GPU.
-   - Use `uv sync --locked --extra cpu` on macOS (Apple Silicon MPS is used
-     automatically at runtime) or any machine without an NVIDIA GPU.
-4. Download the adapted best checkpoint from the GitHub Latest Release to
-   `weights/all/partial/seed_2/best.pt` and verify its SHA-256 equals
-   `59478861ab2f3ca5503d24e599eef773599d229ab44bdf2278110c58334eeae2`:
-   URL: https://github.com/Riyadh-kh/COSC635-Project/releases/latest/download/partial_seed_2_best.pt
-   (You can also pass `--download-default` to `app/server.py` to download and
-   verify it automatically with resume support.)
-5. Run the unit tests (`uv run --locked --extra <cpu|cu128> python -m unittest discover -s tests -v`)
-   and confirm they pass.
-6. Launch the GUI (`uv run --locked --extra <cpu|cu128> python app/server.py`)
-   and tell me the local URL (default http://127.0.0.1:7860) once it is up.
-7. Do NOT attempt to bypass Kaggle authentication for SCface. Results Explorer
-   and Custom Face Lab work immediately without SCface; if I want live SCface
-   probe inference too, ask me where `SCface_database` is or help me run
-   `python preprocess.py --raw data/SCface_database --output data/prepared`.
+Use the README at https://github.com/Riyadh-kh/COSC635-Project and the
+v1.0.0 release. Detect my OS and architecture. For a demo on a supported
+platform, use the standalone app for my OS. For CUDA on a supported NVIDIA
+machine or to run the experiment scripts, use the source setup in the README
+with the CPU or cu128 environment as appropriate. Keep tracked source and lock
+files intact. Use the checksum manifest for the release downloads.
+
+Set up partial_seed_2_best.pt at the documented path for the prebuilt app
+or source run. Verify its SHA-256:
+59478861ab2f3ca5503d24e599eef773599d229ab44bdf2278110c58334eeae2
+You can also use --download-default to let the app download and verify it.
+If the checkpoint is unavailable, tell me and start the app so I can browse
+Results Explorer. Tell me the local URL once the app is running.
+
+Use my authorized copy of SCface only if I ask for live SCface inference.
+Results Explorer works without SCface or a checkpoint. Custom Face Lab
+needs a checkpoint and my photos.
 ```
 
-## Quick Start: Cross-Platform GUI (macOS, Windows, Linux)
+## Standalone Binaries
 
-No Python or PyTorch pre-installed? The launchers in `app/` automatically
-install `uv`, fetch Python 3.12, sync the locked environment (`cu128` on NVIDIA
-GPUs, `cpu`/MPS elsewhere), and open the local web GUI at
-`http://127.0.0.1:7860`:
+Download the archive for your OS from the [v1.0.0 release](https://github.com/Riyadh-kh/COSC635-Project/releases/tag/v1.0.0) and extract it in full. The apps bundle Python and PyTorch.
 
-- **Windows:** double-click `app\run.bat` or run in PowerShell/CMD:
-  ```powershell
-  app\run.bat --download-default
-  ```
-- **macOS (Apple Silicon & Intel):** double-click `app/run.command` in Finder, or run:
-  ```bash
-  ./app/run.sh --download-default
-  ```
-- **Ubuntu / Linux:**
-  ```bash
-  ./app/run.sh --download-default
-  ```
+| OS | Download |
+| --- | --- |
+| Mac (Apple silicon) | [CPU / MPS](https://github.com/Riyadh-kh/COSC635-Project/releases/download/v1.0.0/FaceMoE-macos-arm64.zip) |
+| Windows (x64) | [CPU](https://github.com/Riyadh-kh/COSC635-Project/releases/download/v1.0.0/FaceMoE-windows-x64-cpu.zip) |
+| Linux (Ubuntu x64) | [CPU](https://github.com/Riyadh-kh/COSC635-Project/releases/download/v1.0.0/FaceMoE-linux-x64-cpu.tar.gz) |
+
+## Shell Launchers
+
+Clone the repository or extract [`FaceMoE-latest-source.zip`](https://github.com/Riyadh-kh/COSC635-Project/releases/download/v1.0.0/FaceMoE-latest-source.zip). Open a terminal in the source folder that contains `app/`, then run the command for your OS.
+
+| OS | Command |
+| --- | --- |
+| Windows (PowerShell) | `.\app\run.bat --download-default` |
+| macOS or Linux (Bash) | `bash app/run.sh --download-default` |
+
+The launcher installs uv and Python 3.12 as needed, sets up the locked PyTorch environment, and opens the local browser app. On Windows and Linux, it selects CUDA 12.8 when `nvidia-smi` works. Apple silicon can use MPS when available. The `--download-default` flag downloads and verifies the adapted checkpoint before launch. Run the launcher without that flag to open the app and browse the recorded results first.
+
+### Adapted checkpoint
+
+| Download | Size |
+| --- | ---: |
+| [`partial_seed_2_best.pt`](https://github.com/Riyadh-kh/COSC635-Project/releases/download/v1.0.0/partial_seed_2_best.pt) | 1.73 GiB |
+
+Open a terminal in the folder **containing** the extracted `FaceMoE/` folder or `FaceMoE.app`, then run the command for your OS.
+
+| OS | Command |
+| --- | --- |
+| Mac (Terminal) | `./FaceMoE.app/Contents/MacOS/FaceMoE` |
+| Windows (PowerShell) | `.\FaceMoE\FaceMoE.exe` |
+| Linux (Bash) | `./FaceMoE/FaceMoE` |
+
+The app opens in your browser at `http://127.0.0.1:7860` by default. In **Models & Setup**, choose **SCface Partial · Seed 2** to download and verify the checkpoint. You can also append `--download-default` to your launch command to fetch and verify it before the browser opens.
+
+If you downloaded the checkpoint separately, save it as `best.pt` under `FaceMoE/weights/all/partial/seed_2/` in your **home folder**. To place it from a terminal, run the appropriate block from the folder containing `partial_seed_2_best.pt`, then launch the app using the table above.
+
+**Windows (PowerShell)**
+
+```powershell
+$weights = Join-Path $HOME 'FaceMoE\weights\all\partial\seed_2'
+New-Item -ItemType Directory -Force -Path $weights | Out-Null
+Copy-Item -LiteralPath '.\partial_seed_2_best.pt' -Destination (Join-Path $weights 'best.pt')
+```
+
+**macOS or Linux (Bash)**
+
+```bash
+weights="$HOME/FaceMoE/weights/all/partial/seed_2"
+mkdir -p "$weights"
+cp ./partial_seed_2_best.pt "$weights/best.pt"
+```
+
+Use **Results Explorer** to browse the recorded evaluation before downloading a checkpoint. Select **Stop app** when you're done. The [release page](https://github.com/Riyadh-kh/COSC635-Project/releases/tag/v1.0.0) has SHA-256 checksums for the downloadable files.
 
 | Feature | What you can do |
 | --- | --- |
@@ -88,8 +105,6 @@ GPUs, `cpu`/MPS elsewhere), and open the local web GUI at
 | **SCface Inference** | Run top-k identification against a cached prepared gallery, compare adapted and zero-shot models, inspect hard probes and view routes across 22 MoE blocks. |
 | **Custom Face Lab** | Place four landmarks on uploaded photos and compare one pair or rank a custom gallery. This works with a checkpoint and your photos, without SCface. |
 | **Models & Setup** | Download checkpoints, see available devices and prepare a local SCface copy. |
-
-
 
 ## Repository structure
 
@@ -132,7 +147,7 @@ python -m venv .venv
 | CPU or Apple silicon | `python -m pip install -r requirements.txt` |
 | NVIDIA CUDA 12.8 | `python -m pip install -r requirements-cu128.txt` |
 
-Both setups now use `python`. To start the browser app from your activated environment, run `python app/server.py`.
+From the activated environment, run `python app/server.py` to open the app. Run `python app/server.py --download-default` to download and verify the adapted checkpoint before opening the app.
 
 ## Prepare and run
 
