@@ -2,6 +2,29 @@
 
 TinyFace zero-shot identification and three-seed FaceMoE adaptation on SCface. [Technical report](REPORT.md) · [Reproduce](REPRODUCIBILITY.md) · [Design choices](DESIGN_CHOICES.md) · [Build and release](BUILD.md)
 
+## Quick Start Guides
+
+| Method | Description |
+| --- | --- |
+| [AI Agent](#quick-start-install-with-your-favorite-ai-agent) | Let an AI coding agent install and launch FaceMoE for you. |
+| [Shell Launchers](#quick-start-cross-platform-gui-macos-windows-linux) | Automatic setup and launch on macOS, Windows, and Linux. |
+| [Manual Setup](#set-up-python) | Configure the Python environment using uv or pip. |
+| [Docker](#run-the-cli-in-docker) | Run in an isolated CPU or CUDA container. |
+| [Reproduce Experiments](#prepare-and-run) | Prepare datasets, train models, and reproduce results. |
+
+## Direct Downloads
+
+| Artifact | Platform / Runtime | Download |
+| --- | --- | --- |
+| FaceMoE GUI | macOS — CPU / MPS | [Download](MAC_CPU_URL) |
+| FaceMoE GUI | Windows — CPU | [Download](WINDOWS_CPU_URL) |
+| FaceMoE GUI | Windows — NVIDIA CUDA | [Download](WINDOWS_CUDA_URL) |
+| FaceMoE GUI | Linux — CPU | [Download](LINUX_CPU_URL) |
+| FaceMoE GUI | Linux — NVIDIA CUDA | [Download](LINUX_CUDA_URL) |
+| Adapted checkpoint | Partial adaptation — Seed 2 | [Download](CHECKPOINT_URL) |
+
+[All releases](https://github.com/Riyadh-kh/COSC635-Project/releases) · [Build instructions](BUILD.md)
+
 ## Quick Start: Install with Your Favorite AI Agent
 
 Want the fastest zero-friction setup on **macOS, Windows, or Ubuntu**? Copy and
