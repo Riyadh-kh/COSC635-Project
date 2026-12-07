@@ -3,9 +3,14 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .DS_Store
+*.part
 *.tmp
 data/*
 !data/.gitkeep
 weights/*
 !weights/.gitkeep
 results/**/embeddings.npz
+results/**/failure_cases/*.png
+
+build/
+dist/

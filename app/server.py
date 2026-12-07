@@ -1,18 +1,11 @@
-"""Cross-platform local web GUI and inference server for FaceMoE on SCface.
-
-Uses only Python's standard library plus the repository's locked dependencies
-(numpy, pillow, and optionally torch/torchvision for live inference), leaving
-the experiment protocol and lockfile completely untouched.
-"""
+"""Local browser interface for SCface results and FaceMoE inference."""
 
 from __future__ import annotations
 
 import argparse
 import base64
+from http.client import HTTPConnection
 import csv
-import gc
-import hashlib
-import http.client
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import importlib.util
 import io
@@ -20,32 +13,29 @@ import json
 import mimetypes
 import os
 
-os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
-
 from pathlib import Path
 import platform
 import re
-import socket
 import sys
 import threading
 import time
 import traceback
-import urllib.error
 import urllib.parse
-import urllib.request
 import uuid
 import webbrowser
+from zipfile import BadZipFile
 
 import numpy as np
 from PIL import Image, ImageOps
 
-APP_DIR = Path(__file__).resolve().parent
-ROOT = APP_DIR.parent
+ROOT = Path(sys._MEIPASS) if getattr(sys, "frozen", False) else Path(__file__).resolve().parents[1]
+APP_DIR = ROOT / "app"
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import common  # noqa: E402
 import evaluate  # noqa: E402
+import inference  # noqa: E402
 import preprocess  # noqa: E402
 
 GITHUB_REPO = "Riyadh-kh/COSC635-Project"
@@ -55,8 +45,8 @@ HF_BASE_URL = f"https://huggingface.co/kartiknarayan/FaceMoE/resolve/{preprocess
 MODEL_CATALOG = [
     {
         "id": "partial_seed_2",
-        "name": "Adapted Partial — Seed 2 (Best)",
-        "tag": "Recommended",
+        "name": "SCface Partial · Seed 2",
+        "tag": "Archived run",
         "relative_path": "all/partial/seed_2/best.pt",
         "url": f"{RELEASE_BASE_URL}/partial_seed_2_best.pt",
         "source_label": "GitHub Latest Release",
@@ -66,7 +56,7 @@ MODEL_CATALOG = [
     },
     {
         "id": "tinyface",
-        "name": "TinyFace Zero-Shot (Baseline)",
+        "name": "TinyFace Zero-Shot",
         "tag": "Baseline",
         "relative_path": "tinyface/model.pt",
         "url": f"{HF_BASE_URL}/{preprocess.WEIGHT_FILES['tinyface']}",
@@ -77,12 +67,12 @@ MODEL_CATALOG = [
     },
     {
         "id": "briar",
-        "name": "BRIAR Zero-Shot (Optional Baseline)",
+        "name": "BRIAR Zero-Shot",
         "tag": "Optional",
         "relative_path": "briar/model.pt",
         "url": f"{HF_BASE_URL}/{preprocess.WEIGHT_FILES['briar']}",
         "source_label": "Hugging Face (Pinned)",
-        "sha256": "57087ca1e108ff5e6f59e13295e76e65f6d96e35111690d2c88fc9a474d6363c",
+        "sha256": preprocess.BRIAR_SHA256,
         "size_bytes": 1856658185,
         "summary": "Pretrained FaceMoE BRIAR zero-shot baseline (97.054% Test Rank-1, 91.628% at 4.2 m).",
     },
@@ -109,7 +99,10 @@ def detect_devices() -> dict:
     }
     if not info["torch_available"]:
         return info
-    import torch
+    try:
+        import torch
+    except (ImportError, OSError, RuntimeError) as exc:
+        return {**info, "torch_available": False, "runtime_error": str(exc)}
 
     info["torch_version"] = torch.__version__
     if torch.cuda.is_available():
@@ -127,26 +120,8 @@ def detect_devices() -> dict:
 
 
 def resolve_torch_device(requested: str = "auto"):
-    import torch
-
-    req = (requested or "auto").strip().lower()
-    if req == "auto":
-        if torch.cuda.is_available():
-            return torch.device("cuda:0")
-        if getattr(torch.backends, "mps", None) is not None and torch.backends.mps.is_available():
-            return torch.device("mps")
-        return torch.device("cpu")
-    if req in ("cuda", "cuda:0"):
-        if not torch.cuda.is_available():
-            raise RuntimeError("CUDA is unavailable on this machine; switch device to auto or cpu.")
-        return torch.device("cuda:0")
-    if req == "mps":
-        if getattr(torch.backends, "mps", None) is None or not torch.backends.mps.is_available():
-            raise RuntimeError("Apple MPS is unavailable on this machine; switch device to auto or cpu.")
-        return torch.device("mps")
-    if req == "cpu":
-        return torch.device("cpu")
-    raise ValueError(f"Unsupported device: {requested}. Choose auto, cuda, mps, or cpu.")
+    requested = requested.strip().lower()
+    return common.device_from("cuda:0" if requested == "cuda" else requested, allow_mps=True)
 
 
 def safe_subpath(root: Path, relative: str) -> Path:
@@ -224,30 +199,6 @@ def pil_to_tensor(image: Image.Image):
     return torch.from_numpy(pixels).permute(2, 0, 1).div_(127.5).sub_(1.0)
 
 
-def sync_device(device) -> None:
-    import torch
-
-    if device.type == "cuda":
-        torch.cuda.synchronize(device)
-    elif device.type == "mps" and hasattr(torch, "mps"):
-        torch.mps.synchronize()
-
-
-def clear_device_cache(device_type: str | None) -> None:
-    gc.collect()
-    if not torch_available() or "torch" not in sys.modules:
-        return
-    import torch
-
-    if device_type == "cuda" and torch.cuda.is_initialized():
-        torch.cuda.empty_cache()
-    elif device_type == "mps" and hasattr(torch, "mps"):
-        try:
-            torch.mps.empty_cache()
-        except Exception:
-            pass
-
-
 class JobManager:
     """Runs resumable downloads and dataset preparation in background threads."""
 
@@ -302,97 +253,8 @@ class JobManager:
             return [dict(j) for j in self._jobs.values()]
 
 
-def download_with_progress(url: str, destination: Path, expected_hash: str | None, expected_size: int | None, update) -> Path:
-    destination = Path(destination)
-    if destination.is_file():
-        update(stage="verifying", message=f"Verifying existing {destination.name}...")
-        checksum = common.file_hash(destination)
-        if expected_hash and checksum != expected_hash:
-            raise ValueError(f"Existing file has wrong SHA-256 ({checksum[:12]}...): {destination}")
-        size = destination.stat().st_size
-        update(downloaded_bytes=size, total_bytes=size, percent=100.0, message=f"Ready ({checksum[:12]}...)")
-        return destination
-
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    partial = destination.with_name(destination.name + ".part")
-    attempts = 5
-    last_error = None
-
-    for attempt in range(attempts):
-        offset = partial.stat().st_size if partial.exists() else 0
-        headers = {
-            "Accept-Encoding": "identity",
-            "User-Agent": "FaceMoE-SCface-GUI/1.0",
-        }
-        if offset:
-            headers["Range"] = f"bytes={offset}-"
-        try:
-            req = urllib.request.Request(url, headers=headers)
-            with urllib.request.urlopen(req, timeout=45) as response:
-                if response.status == 206:
-                    match = re.fullmatch(r"bytes (\d+)-(\d+)/(\d+)", response.headers.get("Content-Range", ""))
-                    if not match or int(match[1]) != offset or not offset <= int(match[2]) < int(match[3]):
-                        raise OSError("Invalid resumed download range")
-                    total = int(match[3])
-                elif response.status == 200:
-                    offset = 0
-                    cl = response.headers.get("Content-Length")
-                    total = int(cl) if cl else (expected_size or 0)
-                else:
-                    raise OSError(f"Unexpected HTTP status {response.status}")
-
-                downloaded = offset
-                update(
-                    stage="downloading",
-                    downloaded_bytes=downloaded,
-                    total_bytes=total,
-                    percent=round(100.0 * downloaded / total, 2) if total else 0.0,
-                    message=f"Downloading {destination.name}...",
-                )
-                with partial.open("ab" if offset else "wb") as handle:
-                    while True:
-                        chunk = response.read(2 * 1024 * 1024)
-                        if not chunk:
-                            break
-                        handle.write(chunk)
-                        downloaded += len(chunk)
-                        pct = round(100.0 * downloaded / total, 2) if total else 0.0
-                        update(
-                            stage="downloading",
-                            downloaded_bytes=downloaded,
-                            total_bytes=total,
-                            percent=min(pct, 99.9),
-                            message=f"Downloading {destination.name} ({downloaded / 1048576:.1f} / {total / 1048576:.1f} MiB)"
-                            if total
-                            else f"Downloading {destination.name} ({downloaded / 1048576:.1f} MiB)",
-                        )
-                if total and partial.stat().st_size != total:
-                    raise OSError("Incomplete download")
-            break
-        except urllib.error.HTTPError as exc:
-            if exc.code == 416 and offset and exc.headers.get("Content-Range") == f"bytes */{offset}":
-                break
-            if exc.code not in (408, 429, 500, 502, 503, 504):
-                raise
-            last_error = exc
-        except (OSError, http.client.IncompleteRead) as exc:
-            last_error = exc
-        if attempt + 1 == attempts:
-            raise RuntimeError(f"Download interrupted after {attempts} attempts; retry to resume {partial.name}.") from last_error
-        update(message=f"Connection interrupted; retrying ({attempt + 2}/{attempts})...")
-        time.sleep(min(2**attempt, 8))
-
-    update(stage="verifying", percent=99.9, message="Verifying SHA-256 checksum...")
-    checksum = common.file_hash(partial)
-    if expected_hash and checksum != expected_hash:
-        raise ValueError(
-            f"SHA-256 mismatch for {partial.name}: expected {expected_hash[:12]}..., got {checksum[:12]}.... "
-            "Delete the .part file and retry."
-        )
-    partial.replace(destination)
-    size = destination.stat().st_size
-    update(downloaded_bytes=size, total_bytes=size, percent=100.0, message=f"Verified and saved ({checksum[:12]}...)")
-    return destination
+def download_with_progress(url, destination, expected_hash, expected_size, update):
+    return preprocess.download_file(url, destination, expected_hash, expected_size=expected_size, progress=update)
 
 
 class AppState:
@@ -404,13 +266,14 @@ class AppState:
         self.results_root = Path(results_root).resolve()
         self.raw_root = Path(raw_root).resolve()
         self.default_device = default_device
+        self.reference_root = ROOT / "results" if getattr(sys, "frozen", False) else self.results_root
         self.jobs = JobManager()
 
         self._infer_lock = threading.Lock()
         self._loaded_key: tuple[str, str] | None = None
         self._loaded_model = None
         self._loaded_device = None
-        self._gallery_cache: dict[tuple[str, str, str], dict] = {}
+        self._gallery_cache: dict[tuple[str, str, str, str, str], dict] = {}
         self._cache_dir = self.weights_root / ".app_cache"
 
     # -- Checkpoint discovery -------------------------------------------------
@@ -443,7 +306,7 @@ class AppState:
         if self.weights_root.is_dir():
             for path in sorted(self.weights_root.rglob("*.pt")):
                 resolved = path.resolve()
-                if resolved in known_paths or ".app_cache" in resolved.parts:
+                if resolved in known_paths or not resolved.is_relative_to(self.weights_root) or ".app_cache" in resolved.parts:
                     continue
                 rel = resolved.relative_to(self.weights_root).as_posix()
                 items.append({
@@ -499,20 +362,20 @@ class AppState:
         }
 
     def list_suites(self) -> list[str]:
-        if not self.results_root.is_dir():
-            return []
-        suites = []
-        for child in sorted(self.results_root.iterdir()):
-            if child.is_dir() and ((child / "experiment.json").is_file() or (child / "test").is_dir() or (child / "dev").is_dir()):
-                suites.append(child.name)
-        return suites
+        return sorted({child.name for root in (self.results_root, self.reference_root) if root.is_dir()
+                       for child in root.iterdir() if child.is_dir()
+                       and any((child / name).exists() for name in ("experiment.json", "dev", "test"))})
+
+    def suite_directory(self, name):
+        if name not in self.list_suites():
+            raise FileNotFoundError(f"Results suite not found: {name}")
+        directory = safe_subpath(self.results_root, name)
+        return directory if directory.is_dir() else safe_subpath(self.reference_root, name)
 
     def load_results_suite(self, suite_name: str = "all", split: str = "test") -> dict:
         if split not in ("dev", "test"):
             raise ValueError("Split must be dev or test")
-        suite_dir = safe_subpath(self.results_root, suite_name)
-        if not suite_dir.is_dir():
-            raise FileNotFoundError(f"Results suite not found: {suite_name}")
+        suite_dir = self.suite_directory(suite_name)
 
         experiment = common.read_json(suite_dir / "experiment.json") if (suite_dir / "experiment.json").is_file() else {}
         split_dir = suite_dir / split
@@ -544,7 +407,7 @@ class AppState:
                             "distance_m": common.DISTANCES.get(int(row["distance"]), row["distance"]),
                             "true_cosine": float(row["true_cosine"]),
                             "predicted_cosine": float(row["predicted_cosine"]),
-                            "panel_path": rel_panel,
+                            "panel_path": rel_panel if (suite_dir / rel_panel).is_file() else None,
                         })
 
             pred_errors = []
@@ -655,55 +518,82 @@ class AppState:
 
     # -- Live Inference Engine ------------------------------------------------
 
+    def _clear_model(self):
+        device = self._loaded_device
+        self._loaded_key = self._loaded_model = self._loaded_device = None
+        common.release_device_memory(device)
+
     def _ensure_model_locked(self, checkpoint_path: Path, device_name: str):
         device = resolve_torch_device(device_name)
-        key = (str(checkpoint_path.resolve()), str(device))
-        if self._loaded_key == key and self._loaded_model is not None:
+        key = (common.file_hash(checkpoint_path), str(device))
+        if self._loaded_key == key:
             return self._loaded_model, self._loaded_device
-
-        # Release previously loaded model before allocating the new one.
-        old_type = self._loaded_device.type if self._loaded_device is not None else None
-        self._loaded_model = None
-        self._loaded_key = None
-        self._loaded_device = None
-        clear_device_cache(old_type)
-
+        self._clear_model()
+        inference.check_resources(device, .5, inference.model_weight_gib())
         model, _ = common.load_model(checkpoint_path, device)
         model.requires_grad_(False)
         model.eval()
-        self._loaded_model = model
-        self._loaded_device = device
-        self._loaded_key = key
+        self._loaded_key, self._loaded_model, self._loaded_device = key, model, device
         return model, device
+
+    def _run_inference(self, checkpoint, device_name, calculate):
+        def run(selected):
+            model, device = self._ensure_model_locked(checkpoint, selected)
+            return device, calculate(model, device)
+
+        with self._infer_lock:
+            try:
+                device, result = run(device_name)
+                return device, result, None
+            except (RuntimeError, NotImplementedError) as exc:
+                if device_name != "auto":
+                    raise
+                failed_device = resolve_torch_device("auto")
+                if failed_device.type == "cpu":
+                    raise
+                exc.__traceback__ = None
+                self._clear_model()
+                common.release_device_memory(failed_device)
+                warning = f"{failed_device} failed. Retried on CPU."
+            device, result = run("cpu")
+            return device, result, warning
 
     def _get_prepared_gallery_embeddings_locked(self, model, device, checkpoint_path: Path, split: str) -> dict:
         ckpt_hash = common.file_hash(checkpoint_path)
         manifest_hash = common.file_hash(self.prepared_root / "manifest.csv")
-        cache_key = (ckpt_hash, split, manifest_hash)
-        if cache_key in self._gallery_cache:
-            return self._gallery_cache[cache_key]
-
+        backend = common.device_backend(device)
+        cache_key = (ckpt_hash, split, manifest_hash, str(device), backend)
         gallery = common.read_records(self.prepared_root, split, "gallery")
+        for row in gallery:
+            path = common.image_path(self.prepared_root, row["path"])
+            common.require_same(common.file_hash(path), row["sha256"], f"Prepared gallery image {row['path']}")
+        if cache_key in self._gallery_cache:
+            return {**self._gallery_cache[cache_key], "cached": True}
         self._cache_dir.mkdir(parents=True, exist_ok=True)
-        disk_cache = self._cache_dir / f"gallery_{ckpt_hash[:16]}_{split}_{manifest_hash[:16]}.npz"
-        if disk_cache.is_file():
-            data = np.load(disk_cache)
-            embeddings = np.asarray(data["embeddings"], dtype=np.float32)
-            subject_ids = [str(x) for x in data["subject_ids"].tolist()]
-            paths = [str(x) for x in data["paths"].tolist()]
-            if len(subject_ids) == len(gallery) and subject_ids == [r["subject_id"] for r in gallery]:
-                entry = {"embeddings": embeddings, "subject_ids": subject_ids, "paths": paths, "cached": True}
-                self._gallery_cache[cache_key] = entry
-                return entry
-
-        batch_size = 8 if device.type in ("cuda", "mps") else 4
-        raw = evaluate.extract(model, self.prepared_root, gallery, device, batch_size=batch_size)
-        embeddings = evaluate.normalize_embeddings(raw)
+        disk_cache = self._cache_dir / f"gallery_{common.digest(cache_key)}.npz"
         subject_ids = [r["subject_id"] for r in gallery]
         paths = [r["path"] for r in gallery]
-        tmp_path = disk_cache.with_name(disk_cache.name + ".tmp.npz")
-        np.savez_compressed(tmp_path, embeddings=embeddings, subject_ids=np.array(subject_ids), paths=np.array(paths))
-        tmp_path.replace(disk_cache)
+        if disk_cache.is_file():
+            try:
+                with np.load(disk_cache) as data:
+                    embeddings = np.asarray(data["embeddings"], dtype=np.float32)
+                    if (data["subject_ids"].tolist() == subject_ids and data["paths"].tolist() == paths
+                            and embeddings.shape == (len(gallery), 512) and np.isfinite(embeddings).all()):
+                        entry = {"embeddings": embeddings, "subject_ids": subject_ids, "paths": paths, "cached": True}
+                        self._gallery_cache[cache_key] = entry
+                        return entry
+            except (OSError, ValueError, KeyError, BadZipFile):
+                pass
+
+        guard = lambda: inference.check_resources(device, .5)
+        raw = evaluate.extract(model, self.prepared_root, gallery, device, batch_size=1, before_batch=guard)
+        embeddings = evaluate.normalize_embeddings(raw)
+        tmp_path = disk_cache.with_name(f"{disk_cache.stem}_{uuid.uuid4().hex}.tmp.npz")
+        try:
+            np.savez_compressed(tmp_path, embeddings=embeddings, subject_ids=np.array(subject_ids), paths=np.array(paths))
+            tmp_path.replace(disk_cache)
+        finally:
+            tmp_path.unlink(missing_ok=True)
         entry = {"embeddings": embeddings, "subject_ids": subject_ids, "paths": paths, "cached": False}
         self._gallery_cache[cache_key] = entry
         return entry
@@ -711,16 +601,17 @@ class AppState:
     def _embed_single_pil_locked(self, model, device, image: Image.Image, capture_routing: bool = True) -> tuple[np.ndarray, float, dict]:
         import torch
 
+        inference.check_resources(device, .5)
         tensor = pil_to_tensor(image).unsqueeze(0).to(device)
         observer = evaluate.RoutingObserver(model) if capture_routing else None
         try:
             if observer is not None:
                 observer.groups = ["probe"]
-            sync_device(device)
+            common.synchronize_device(device)
             t0 = time.perf_counter()
             with torch.inference_mode():
                 features = model(tensor).float()
-            sync_device(device)
+            common.synchronize_device(device)
             latency_ms = (time.perf_counter() - t0) * 1000.0
             emb = evaluate.normalize_embeddings(features.cpu().numpy())[0]
             routing_out = {}
@@ -745,7 +636,7 @@ class AppState:
 
     def infer_scface_probe(self, model_id: str, split: str, probe_relpath: str, top_k: int = 5, device_name: str = "auto") -> dict:
         if not torch_available():
-            raise RuntimeError("PyTorch is not installed in this environment. Launch via app/run.sh (macOS/Ubuntu) or app/run.bat (Windows), or run 'uv sync --locked --extra cpu'.")
+            raise RuntimeError("PyTorch is required for live inference. Run uv sync --locked --extra cpu.")
         if split not in ("dev", "test"):
             raise ValueError("Split must be dev or test")
         if not (self.prepared_root / "manifest.csv").is_file():
@@ -763,10 +654,11 @@ class AppState:
         camera = int(parts[1][3:]) if len(parts) >= 3 and parts[1].startswith("cam") else None
         distance = int(parts[2]) if len(parts) >= 3 and parts[2].isdigit() else None
 
-        with self._infer_lock:
-            model, device = self._ensure_model_locked(ckpt_path, device_name)
-            gallery_data = self._get_prepared_gallery_embeddings_locked(model, device, ckpt_path, split)
-            probe_emb, latency_ms, routing = self._embed_single_pil_locked(model, device, probe_img, capture_routing=True)
+        def calculate(model, device):
+            gallery = self._get_prepared_gallery_embeddings_locked(model, device, ckpt_path, split)
+            return gallery, self._embed_single_pil_locked(model, device, probe_img)
+
+        device, (gallery_data, (probe_emb, latency_ms, routing)), warning = self._run_inference(ckpt_path, device_name, calculate)
 
         scores = gallery_data["embeddings"] @ probe_emb
         # Tie-breaking matches common/evaluate protocol: ascending subject_id
@@ -793,6 +685,7 @@ class AppState:
             "model_id": spec["id"],
             "model_name": spec["name"],
             "device": str(device),
+            "warning": warning,
             "split": split,
             "probe_path": probe_relpath,
             "true_subject_id": true_sid,
@@ -822,13 +715,12 @@ class AppState:
         device_name: str = "auto",
     ) -> dict:
         if not torch_available():
-            raise RuntimeError("PyTorch is not installed in this environment. Install with '--extra cpu' or '--extra cu128'.")
+            raise RuntimeError("PyTorch is required for live inference. Run uv sync --locked --extra cpu.")
         spec, ckpt_path = self.resolve_checkpoint(model_id)
         probe_raw = decode_data_url_image(probe_data_url)
         probe_aligned, probe_meta = align_pil_image(probe_raw, probe_landmarks, mode=probe_mode)
 
-        with self._infer_lock:
-            model, device = self._ensure_model_locked(ckpt_path, device_name)
+        def calculate(model, device):
             probe_emb, latency_ms, routing = self._embed_single_pil_locked(model, device, probe_aligned, capture_routing=True)
 
             if target_mode == "scface":
@@ -880,10 +772,14 @@ class AppState:
                     for rank_idx, idx in enumerate(order, 1)
                 ]
 
+            return matches, latency_ms, routing
+
+        device, (matches, latency_ms, routing), warning = self._run_inference(ckpt_path, device_name, calculate)
         return {
             "model_id": spec["id"],
             "model_name": spec["name"],
             "device": str(device),
+            "warning": warning,
             "target_mode": target_mode,
             "latency_ms": round(latency_ms, 2),
             "probe_preview": encode_png_data_url(probe_aligned),
@@ -931,6 +827,7 @@ def dispatch_request(state: AppState, method: str, raw_path: str, body_bytes: by
                 return _json_response(200, {
                     "system": detect_devices(),
                     "default_device": state.default_device,
+                    "weights_path": str(state.weights_root),
                     "checkpoints": state.list_checkpoints(),
                     "dataset": state.dataset_status(),
                     "suites": state.list_suites(),
@@ -942,7 +839,7 @@ def dispatch_request(state: AppState, method: str, raw_path: str, body_bytes: by
                 return _json_response(200, state.load_results_suite(q("suite", "all"), q("split", "test")))
 
             if route == "/api/results/file":
-                suite_dir = safe_subpath(state.results_root, q("suite", "all"))
+                suite_dir = state.suite_directory(q("suite", "all"))
                 target = safe_subpath(suite_dir, q("path", ""))
                 if target.suffix.lower() not in (".svg", ".png", ".jpg", ".jpeg", ".json", ".csv", ".md", ".html"):
                     raise ValueError("Unsupported file type.")
@@ -1056,107 +953,142 @@ def make_handler(state: AppState):
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(payload)))
             self.send_header("Cache-Control", "no-store")
+            if self.close_connection:
+                self.send_header("Connection", "close")
             self.end_headers()
             self.wfile.write(payload)
 
+        def valid_host(self):
+            port = self.server.server_port
+            hosts = {f"localhost:{port}", f"127.0.0.1:{port}"}
+            return self.headers.get("Host") in hosts
+
         def do_GET(self):
+            if not self.valid_host():
+                self._send(*_json_response(403, {"error": "Open the local FaceMoE URL."}))
+                return
             self._send(*dispatch_request(state, "GET", self.path))
 
         def do_POST(self):
-            length = int(self.headers.get("Content-Length") or "0")
-            if length < 0 or length > MAX_JSON_BODY_BYTES:
-                self._send(*_json_response(400, {"error": "Request body is too large (max 32 MiB)."}))
+            origin = self.headers.get("Origin")
+            if (not self.valid_host() or (origin and origin != f"http://{self.headers.get('Host')}")
+                    or self.headers.get_content_type() != "application/json"):
+                self.close_connection = True
+                self._send(*_json_response(403, {"error": "Use the local FaceMoE app to send requests."}))
+                return
+            try:
+                length = int(self.headers.get("Content-Length") or "0")
+            except ValueError:
+                length = -1
+            if not 0 <= length <= MAX_JSON_BODY_BYTES:
+                self.close_connection = True
+                self._send(*_json_response(400, {"error": "Invalid request size (maximum 32 MiB)."}))
                 return
             body = self.rfile.read(length) if length else b""
+            if self.path == "/api/stop":
+                self.close_connection = True
+                self._send(*_json_response(200, {"stopped": True}))
+                threading.Thread(target=self.server.shutdown, daemon=True).start()
+                return
             self._send(*dispatch_request(state, "POST", self.path, body))
 
     return Handler
 
 
-def find_open_port(host: str, preferred: int, span: int = 20) -> int:
-    for port in range(preferred, preferred + span):
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-            try:
-                sock.bind((host, port))
-                return port
-            except OSError:
-                continue
-    raise OSError(f"No free port found in range {preferred}..{preferred + span - 1}")
-
-
-def create_server(
-    host: str = "127.0.0.1",
-    port: int = 7860,
-    weights_root: Path = ROOT / "weights",
-    prepared_root: Path = ROOT / "data/prepared",
-    results_root: Path = ROOT / "results",
-    raw_root: Path = ROOT / "data/SCface_database",
-    device: str = "auto",
-) -> tuple[ThreadingHTTPServer, AppState]:
+def create_server(host="127.0.0.1", port=7860, weights_root=ROOT / "weights",
+                  prepared_root=ROOT / "data/prepared", results_root=ROOT / "results",
+                  raw_root=ROOT / "data/SCface_database", device="auto"):
+    if host not in ("localhost", "127.0.0.1"):
+        raise ValueError("The desktop app listens on localhost only.")
+    if not 0 <= port <= 65535:
+        raise ValueError("Port must be between 0 and 65535.")
     state = AppState(weights_root, prepared_root, results_root, raw_root, default_device=device)
-    actual_port = find_open_port(host, port) if port != 0 else 0
-    server = ThreadingHTTPServer((host, actual_port), make_handler(state))
-    return server, state
+    handler = make_handler(state)
+    ports = (0,) if port == 0 else range(port, min(port + 20, 65536))
+    for candidate in ports:
+        try:
+            return ThreadingHTTPServer(("127.0.0.1", candidate), handler), state
+        except OSError as exc:
+            last_error = exc
+    raise OSError(f"Could not start the app near port {port}.") from last_error
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Launch the cross-platform FaceMoE SCface GUI.")
-    parser.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1)")
-    parser.add_argument("--port", type=int, default=7860, help="Preferred port (default: 7860)")
-    parser.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda", "mps"], help="Inference device")
-    parser.add_argument("--weights", type=Path, default=ROOT / "weights")
-    parser.add_argument("--prepared", type=Path, default=ROOT / "data/prepared")
-    parser.add_argument("--raw", type=Path, default=ROOT / "data/SCface_database")
-    parser.add_argument("--results", type=Path, default=ROOT / "results")
-    parser.add_argument("--download-default", action="store_true", help="Download the best adapted weights before starting if missing")
-    parser.add_argument("--no-browser", action="store_true", help="Do not automatically open the web browser")
-    args = parser.parse_args()
+def smoke_test(server, device_name, checkpoint=None):
+    import torch
+    from backbones.swin_moe import MoEMlp
 
-    if args.download_default:
-        default_model = MODEL_CATALOG[0]
-        dest = args.weights / default_model["relative_path"]
-        if not dest.is_file():
-            print(f"Downloading {default_model['name']} from {default_model['url']}...", flush=True)
-            download_with_progress(
-                default_model["url"],
-                dest,
-                default_model["sha256"],
-                default_model["size_bytes"],
-                lambda **kw: print(f"\r  {kw.get('message', '')}", end="", flush=True) if kw.get("message") else None,
-            )
-            print("", flush=True)
-
-    server, _ = create_server(
-        host=args.host,
-        port=args.port,
-        weights_root=args.weights,
-        prepared_root=args.prepared,
-        results_root=args.results,
-        raw_root=args.raw,
-        device=args.device,
-    )
-    bound_host, bound_port = server.server_address
-    url = f"http://{bound_host}:{bound_port}"
-    dev = detect_devices()
-    hw = dev["gpu_name"] or ("CPU" if dev["torch_available"] else "Results-Only (PyTorch not installed)")
-    print("=" * 64, flush=True)
-    print("  FaceMoE on SCface — Cross-Platform GUI", flush=True)
-    print(f"  URL:      {url}", flush=True)
-    print(f"  OS:       {dev['os']} ({dev['machine']}) | Python {dev['python']}", flush=True)
-    print(f"  Compute:  {hw} (device={args.device})", flush=True)
-    print("  Press Ctrl+C to stop.", flush=True)
-    print("=" * 64, flush=True)
-
-    if not args.no_browser:
-        threading.Timer(0.6, lambda: webbrowser.open(url)).start()
-
+    device = resolve_torch_device(device_name)
+    thread = threading.Thread(target=server.serve_forever)
+    thread.start()
     try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        print("\nShutting down FaceMoE GUI...", flush=True)
+        conn = HTTPConnection("127.0.0.1", server.server_port, timeout=15)
+        try:
+            for route in ("/", "/api/status", "/api/results?suite=all"):
+                conn.request("GET", route)
+                response = conn.getresponse()
+                if not response.read() or response.status != 200:
+                    raise RuntimeError(f"App request failed ({response.status}): {route}")
+        finally:
+            conn.close()
     finally:
-        server.server_close()
+        server.shutdown()
+        thread.join()
+
+    with torch.inference_mode():
+        router = MoEMlp(8, hidden_features=16, num_experts=3, k=2).eval().to(device)
+        routed, _ = router(torch.ones(1, 4, 8, device=device))
+        if routed.shape != (1, 4, 8) or not torch.isfinite(routed).all().item():
+            raise RuntimeError("Routing smoke test failed.")
+        if checkpoint is not None:
+            inference.check_resources(device, .5, inference.model_weight_gib())
+            model, _ = common.load_model(checkpoint, device)
+            embedding = model(torch.zeros(1, 3, 120, 120, device=device))
+            if embedding.shape != (1, 512) or not torch.isfinite(embedding).all().item():
+                raise RuntimeError("Checkpoint smoke test failed.")
+    common.synchronize_device(device)
+    inference.notify(f"FaceMoE self-test passed on {device} ({torch.__version__}).")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Open the local FaceMoE browser app.")
+    parser.add_argument("--host", default="127.0.0.1", help="Local address")
+    parser.add_argument("--port", type=int, default=7860)
+    parser.add_argument("--device", default="auto", help="auto, cpu, cuda:N, or mps")
+    parser.add_argument("--workspace", type=Path, default=Path.home() / "FaceMoE" if getattr(sys, "frozen", False) else ROOT)
+    parser.add_argument("--weights", type=Path)
+    parser.add_argument("--prepared", type=Path)
+    parser.add_argument("--raw", type=Path)
+    parser.add_argument("--results", type=Path)
+    parser.add_argument("--download-default", action="store_true", help="Download the archived adapted checkpoint")
+    parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument("--self-test", action="store_true", help="Check packaged assets and run a small expert-routing forward")
+    parser.add_argument("--smoke-checkpoint", type=Path, help="Also run a complete forward using this checkpoint in --self-test")
+    args = parser.parse_args(argv)
+    if args.smoke_checkpoint and not args.self_test:
+        parser.error("--smoke-checkpoint requires --self-test")
+
+    weights = args.weights or args.workspace / "weights"
+    if args.download_default:
+        model = MODEL_CATALOG[0]
+        download_with_progress(model["url"], weights / model["relative_path"], model["sha256"], model["size_bytes"],
+                               lambda **status: inference.notify(status["message"]) if status.get("message") else None)
+
+    server, _ = create_server(args.host, 0 if args.self_test else args.port, weights,
+                              args.prepared or args.workspace / "data/prepared",
+                              args.results or args.workspace / "results",
+                              args.raw or args.workspace / "data/SCface_database", args.device)
+    with server:
+        if args.self_test:
+            smoke_test(server, args.device, args.smoke_checkpoint)
+            return
+        url = f"http://127.0.0.1:{server.server_port}"
+        inference.notify(f"FaceMoE is running at {url} (Ctrl+C to stop).")
+        if not args.no_browser:
+            threading.Thread(target=webbrowser.open, args=(url,), daemon=True).start()
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
 
 
 if __name__ == "__main__":

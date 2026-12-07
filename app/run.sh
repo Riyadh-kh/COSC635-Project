@@ -6,14 +6,13 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$REPO_ROOT"
 
 export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
-export PYTORCH_ENABLE_MPS_FALLBACK=1
 
 if ! command -v uv >/dev/null 2>&1; then
   echo "Installing uv (no admin privileges required)..."
   if command -v curl >/dev/null 2>&1; then
-    curl -LsSf https://astral.sh/uv/install.sh | sh
+    curl -LsSf https://astral.sh/uv/0.13.5/install.sh | sh
   elif command -v wget >/dev/null 2>&1; then
-    wget -qO- https://astral.sh/uv/install.sh | sh
+    wget -qO- https://astral.sh/uv/0.13.5/install.sh | sh
   else
     echo "Error: Neither curl nor wget is installed. Install uv from https://docs.astral.sh/uv/ and rerun." >&2
     exit 1
@@ -29,8 +28,6 @@ else
   EXTRA="cpu"
 fi
 
-echo "Using uv environment extra: $EXTRA ($(uname -s) $(uname -m))"
+echo "FaceMoE runtime: $EXTRA"
 uv python install 3.12
-uv sync --locked --extra "$EXTRA"
-
 exec uv run --locked --extra "$EXTRA" python app/server.py "$@"

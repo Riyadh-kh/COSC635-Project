@@ -4,6 +4,16 @@ services:
       context: ..
       dockerfile: docker/Dockerfile
       args:
+        TORCH_EXTRA: cpu
+    volumes:
+      - ..:/workspace
+    working_dir: /workspace
+  facemoe-cuda:
+    profiles: [cuda]
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args:
         TORCH_EXTRA: cu128
     gpus: all
     volumes:

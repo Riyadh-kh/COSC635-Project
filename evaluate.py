@@ -124,13 +124,20 @@ class RoutingObserver:
             handle.remove()
 
 
-def extract(model, prepared, rows, device, batch_size=8, observer=None):
+def extract(model, prepared, rows, device, batch_size=8, observer=None, before_batch=None):
     import torch
     from torch.utils.data import DataLoader
     output, offset = [], 0
     loader = DataLoader(Faces(prepared, rows), batch_size=batch_size, shuffle=False, num_workers=0, pin_memory=device.type == "cuda")
     with torch.inference_mode():
-        for images in loader:
+        batches = iter(loader)
+        while True:
+            if before_batch is not None:
+                before_batch()
+            try:
+                images = next(batches)
+            except StopIteration:
+                break
             if observer:
                 observer.groups = ["gallery" if r["role"] == "gallery" else f"distance_{r['distance']}" for r in rows[offset:offset+len(images)]]
             features = model(images.to(device, non_blocking=device.type == "cuda")).float()
@@ -537,7 +544,10 @@ def generate_report(results, split=None):
                 cases = list(csv.DictReader(handle))
             if cases:
                 panel = index.parent / cases[0]["panel"]
-                lines += [f"![{spec['name']} failure]({panel.relative_to(results).as_posix()})", ""]
+                if panel.is_file():
+                    lines += [f"![{spec['name']} failure]({panel.relative_to(results).as_posix()})", ""]
+                else:
+                    lines += [f"[{spec['name']} representative errors]({index.relative_to(results).as_posix()})", ""]
     routing = []
     reference = read_json(results / split / "zero_shot" / "routing.json")
     for spec, report in records:
@@ -564,7 +574,7 @@ def generate_report(results, split=None):
     lines += ["## Configuration and environment", "", "```json", json.dumps(suite["configuration"], indent=2), "```", "",
               "```json", json.dumps(records[0][1]["environment"], indent=2), "```", "",
               "## Limits", "", "The default partial mask trains about 89.26% of backbone parameters. Frozen BatchNorm statistics and trainable normalization affine weights are separate choices. Seed SD describes optimization variation on the same subjects. SCface gains alone do not measure retained source-domain accuracy.", "",
-              "Earlier supplied repositories contain Test observations. A rerun does not make those identities unseen again; disclose their development history.", ""]
+              "Use a fresh holdout for settings chosen after inspecting Test.", ""]
     output = results / ("report.md" if split == "test" else "report_dev.md")
     output.write_text("\n".join(lines), encoding="utf-8")
     print(f"Report: {output}", flush=True)

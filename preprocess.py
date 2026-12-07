@@ -23,16 +23,25 @@ from common import (SPLITS, cli_error, config_read, convert_checkpoint, digest,
 WEIGHT_REVISION = "17296be68de1cba76da667cb3a158494c780edb8"
 WEIGHT_FILES = {"tinyface": "swin4m_exp_3_k_2_tinyface_full/model.pt", "briar": "swin4m_exp_3_k_2_briar_full/model.pt"}
 TINYFACE_SHA256 = "af218f8c5fe78f5c884a4c2ef22276261303797b6aea6f518d83f5e8f5dd6014"
+BRIAR_SHA256 = "57087ca1e108ff5e6f59e13295e76e65f6d96e35111690d2c88fc9a474d6363c"
 DATA_URL = "https://www.kaggle.com/api/v1/datasets/download/yazkarajih/scface?datasetVersionNumber=1"
 
 
-def download_file(url, destination, expected_hash=None, attempts=5):
+def download_file(url, destination, expected_hash=None, attempts=5, *, expected_size=None, progress=None):
     destination = Path(destination)
+
+    def update(**status):
+        if progress is not None:
+            progress(**status)
+        elif status.get("message"):
+            print(status["message"], flush=True)
+
     if destination.is_file():
         checksum = file_hash(destination)
         if expected_hash and checksum != expected_hash:
-            raise ValueError(f"Existing file has the wrong SHA-256: {destination}")
-        print(f"Using {destination} (SHA-256 {checksum})", flush=True)
+            raise ValueError(f"SHA-256 mismatch: {destination}. Move it aside and retry.")
+        size = destination.stat().st_size
+        update(downloaded_bytes=size, total_bytes=size, percent=100., message=f"Using {destination}")
         return destination
     destination.parent.mkdir(parents=True, exist_ok=True)
     partial = destination.with_name(destination.name + ".part")
@@ -47,16 +56,23 @@ def download_file(url, destination, expected_hash=None, attempts=5):
                     match = re.fullmatch(r"bytes (\d+)-(\d+)/(\d+)", response.headers.get("Content-Range", ""))
                     if not match or int(match[1]) != offset or not offset <= int(match[2]) < int(match[3]):
                         raise OSError("Invalid resumed download range")
-                    expected = int(match[3])
+                    total = int(match[3])
                 elif response.status == 200:
                     offset = 0
-                    expected = int(response.headers["Content-Length"]) if response.headers.get("Content-Length") else None
+                    total = int(response.headers.get("Content-Length") or expected_size or 0)
                 else:
                     raise OSError(f"Unexpected HTTP status {response.status}")
+                update(stage="downloading", downloaded_bytes=offset, total_bytes=total, percent=0.,
+                       message=f"Downloading {destination.name}")
+                downloaded = offset
                 with partial.open("ab" if offset else "wb") as handle:
                     while chunk := response.read(4 * 1024 * 1024):
                         handle.write(chunk)
-                if expected is not None and partial.stat().st_size != expected:
+                        downloaded += len(chunk)
+                        if progress is not None:
+                            progress(downloaded_bytes=downloaded, total_bytes=total,
+                                     percent=min(99.9, 100 * downloaded / total) if total else 0.)
+                if total and partial.stat().st_size != total:
                     raise OSError("Incomplete download")
             break
         except urllib.error.HTTPError as exc:
@@ -68,21 +84,23 @@ def download_file(url, destination, expected_hash=None, attempts=5):
         except (OSError, http.client.IncompleteRead) as exc:
             error = exc
         if attempt + 1 == attempts:
-            raise RuntimeError(f"Download interrupted; rerun to resume {partial}") from error
-        print(f"Download interrupted; retrying ({attempt+2}/{attempts})", flush=True)
+            raise RuntimeError(f"Download interrupted. Retry to resume {partial}.") from error
+        update(message=f"Retrying download ({attempt+2}/{attempts})")
         time.sleep(min(2 ** attempt, 8))
+    update(stage="verifying", message=f"Verifying {destination.name}")
     checksum = file_hash(partial)
     if expected_hash and checksum != expected_hash:
-        raise ValueError(f"Downloaded SHA-256 does not match the pinned checkpoint: {partial}; remove it before retrying")
+        raise ValueError(f"SHA-256 mismatch: {partial}. Remove it and retry.")
     partial.replace(destination)
-    print(f"Saved {destination} (SHA-256 {checksum})", flush=True)
+    size = destination.stat().st_size
+    update(downloaded_bytes=size, total_bytes=size, percent=100., message=f"Saved {destination}")
     return destination
 
 
 def download_weights(kind, weights):
     url = f"https://huggingface.co/kartiknarayan/FaceMoE/resolve/{WEIGHT_REVISION}/{WEIGHT_FILES[kind]}"
     output = Path(weights) / kind / "model.pt"
-    download_file(url, output, TINYFACE_SHA256 if kind == "tinyface" else None)
+    download_file(url, output, TINYFACE_SHA256 if kind == "tinyface" else BRIAR_SHA256)
     write_json(output.parent / "download.json", {"kind": kind, "url": url, "revision": WEIGHT_REVISION, "sha256": file_hash(output)})
     return output
 

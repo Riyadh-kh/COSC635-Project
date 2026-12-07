@@ -538,7 +538,7 @@
         <div class="brand-mark">FM</div>
         <div>
           <h1>FaceMoE on SCface</h1>
-          <small>Inference &amp; Evaluation Workbench</small>
+          
         </div>
       </div>
       <nav class="nav" role="tablist">
@@ -551,6 +551,7 @@
         <span class="dot warn" id="hwDot"></span>
         <span id="hwText">Loading...</span>
       </div>
+      <button id="stopApp" class="btn small" type="button">Stop app</button>
     </div>
   </header>
 
@@ -805,7 +806,7 @@
           <button class="btn" id="refreshStatusBtn">Refresh Status</button>
         </h2>
         <p class="muted" style="margin-top: 0;">
-          Adapted SCface weights are hosted on the repository's GitHub Latest Release. Public baselines download from their pinned Hugging Face revision. Downloads support automatic resume.
+          Download a checkpoint or place a local <code>.pt</code> file in <code id="weightsPath">weights/</code>, then refresh.
         </p>
         <div class="grid-3" id="checkpointCards"></div>
       </div>
@@ -854,6 +855,17 @@
       if (!resp.ok) throw new Error(data.error || `Request failed (${resp.status})`);
       return data;
     }
+
+    $("stopApp").addEventListener("click", async (event) => {
+      const button = event.currentTarget;
+      try {
+        await api("/api/stop", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+        button.textContent = "App stopped";
+        button.disabled = true;
+      } catch (error) {
+        alert(error.message);
+      }
+    });
 
     // ---- Tab navigation -----------------------------------------------------
     document.querySelectorAll(".nav button").forEach((btn) => {
@@ -907,13 +919,14 @@
       if (prevSuite && data.suites.includes(prevSuite)) suiteSel.value = prevSuite;
 
       // Device selectors
-      const devOpts = ["auto", ...sys.available_devices];
+      const devOpts = [...new Set(["auto", ...sys.available_devices, data.default_device])];
       ["infDevice", "custDevice"].forEach((id) => {
         const el = $(id);
-        const cur = el.value || data.default_device || "auto";
+        const cur = STATE.statusLoaded ? el.value : data.default_device;
         el.innerHTML = devOpts.map((d) => `<option value="${esc(d)}">${esc(d.toUpperCase())}</option>`).join("");
         el.value = devOpts.includes(cur) ? cur : "auto";
       });
+      STATE.statusLoaded = true;
 
       // Checkpoint selectors
       const installed = data.checkpoints.filter((c) => c.present);
@@ -952,13 +965,13 @@
         sAlerts.push(`<div class="banner warn"><span><strong>PyTorch is not installed in this Python environment.</strong> Launch via <code>app/run.sh</code> (macOS/Ubuntu) or <code>app\\run.bat</code> (Windows) for live inference.</span></div>`);
       }
       if (!hasWeights) {
-        sAlerts.push(`<div class="banner warn"><span><strong>No model checkpoint downloaded yet.</strong> Download the adapted checkpoint (~1.73 GiB) from the GitHub Latest Release.</span><button class="btn primary" onclick="switchTab('setup')">Open Models &amp; Setup</button></div>`);
+        sAlerts.push(`<div class="banner warn"><span><strong>No model checkpoint downloaded yet.</strong> Download TinyFace or add a local checkpoint.</span><button class="btn primary" onclick="switchTab('setup')">Open Models &amp; Setup</button></div>`);
       }
       if (!ds.prepared_ready) {
         const prepBtn = ds.raw_ready
           ? `<button class="btn primary" onclick="triggerPrepareDataset()">Prepare data/prepared Now</button>`
           : `<button class="btn" onclick="switchTab('custom')">Use Custom Face Lab Instead</button>`;
-        sAlerts.push(`<div class="banner warn"><span><strong>Prepared SCface dataset not found at <code>data/prepared</code>.</strong> ${ds.raw_ready ? "Raw <code>data/SCface_database</code> was detected locally — click to align it now." : "You can still browse all experiment results or run inference on custom photos in Custom Face Lab."}</span>${prepBtn}</div>`);
+        sAlerts.push(`<div class="banner warn"><span><strong>Prepared SCface was not found.</strong> ${ds.raw_ready ? "Raw SCface is ready to align." : "You can still browse all experiment results or run inference on custom photos in Custom Face Lab."}</span>${prepBtn}</div>`);
       }
       $("scfaceAlert").innerHTML = sAlerts.join("");
 
@@ -1078,16 +1091,16 @@
       const name = $("failModel").value;
       const model = data.models.find((m) => m.name === name);
       if (!model) return;
-      $("failCountText").textContent = `${model.error_count} total Rank-1 error(s) on ${data.split.toUpperCase()} · showing ${model.failure_panels.length} saved panel(s)`;
+      $("failCountText").textContent = `${model.error_count} total Rank-1 error(s) on ${data.split.toUpperCase()} · ${model.failure_panels.length} representative errors`;
       if (!model.failure_panels.length) {
-        $("failureGrid").innerHTML = `<div class="banner good"><span>No Rank-1 failure panels for ${esc(name)} on ${esc(data.split)}.</span></div>`;
+        $("failureGrid").innerHTML = `<div class="banner good"><span>No recorded Rank-1 errors for ${esc(name)} on ${esc(data.split)}.</span></div>`;
         return;
       }
       $("failureGrid").innerHTML = model.failure_panels.map((f) => {
         const imgUrl = `/api/results/file?suite=${encodeURIComponent(data.suite)}&path=${encodeURIComponent(f.panel_path)}`;
         return `
           <figure class="svg-card" style="margin:0;">
-            <img src="${imgUrl}" alt="Failure ${esc(f.probe)}" loading="lazy" />
+            ${f.panel_path ? `<img src="${imgUrl}" alt="Failure ${esc(f.probe)}" loading="lazy" />` : ""}
             <figcaption>
               <div>
                 <strong>${esc(f.true_id)}</strong> &rarr; pred <strong>${esc(f.predicted_id)}</strong> (${f.distance_m} m)<br/>
@@ -1221,6 +1234,10 @@
         </details>`;
     }
 
+    function resultWarning(res) {
+      return res.warning ? `<p class="banner">${esc(res.warning)}</p>` : "";
+    }
+
     function renderScfaceResultCard(res) {
       const probeUrl = `/api/dataset/image?path=${encodeURIComponent(res.probe_path)}`;
       const statusBadge = res.correct_rank1
@@ -1262,7 +1279,8 @@
             </div>
           </div>
           <div class="match-list">${cards}</div>
-          ${renderRoutingBarsHtml(res.routing)}
+          ${resultWarning(res)}
+            ${renderRoutingBarsHtml(res.routing)}
         </div>`;
     }
 
@@ -1515,6 +1533,7 @@
               </div>
             </div>
             <div class="match-list">${cards}</div>
+            ${resultWarning(res)}
             ${renderRoutingBarsHtml(res.routing)}
           </div>`;
       } catch (err) {
@@ -1529,6 +1548,7 @@
       const s = STATE.status;
       if (!s) return;
       const sys = s.system;
+      $("weightsPath").textContent = s.weights_path;
       $("sysCards").innerHTML = `
         <div class="kpi">
           <div class="kpi-label">Operating System</div>
@@ -1591,11 +1611,11 @@
       const prepJob = Object.values(STATE.activeJobs).find((j) => j.kind === "prepare_dataset");
       let dsHtml = "";
       if (ds.prepared_ready) {
-        dsHtml = `<div class="banner good"><span><strong>Prepared SCface is ready</strong> at <code>data/prepared</code> (Dev: ${ds.splits.dev?.gallery} gallery / ${ds.splits.dev?.probes} probes · Test: ${ds.splits.test?.gallery} gallery / ${ds.splits.test?.probes} probes).</span></div>`;
+        dsHtml = `<div class="banner good"><span><strong>Prepared SCface is ready</strong> at <code>${esc(ds.prepared_path)}</code> (Dev: ${ds.splits.dev?.gallery} gallery / ${ds.splits.dev?.probes} probes · Test: ${ds.splits.test?.gallery} gallery / ${ds.splits.test?.probes} probes).</span></div>`;
       } else if (ds.raw_ready) {
-        dsHtml = `<div class="banner warn"><span>Raw <code>data/SCface_database</code> detected, but <code>data/prepared</code> has not been generated yet.</span><button class="btn primary" ${prepJob && prepJob.status === "running" ? "disabled" : ""} onclick="triggerPrepareDataset()">Prepare SCface Dataset</button></div>`;
+        dsHtml = `<div class="banner warn"><span>Raw SCface found at <code>${esc(ds.raw_path)}</code>.</span><button class="btn primary" ${prepJob && prepJob.status === "running" ? "disabled" : ""} onclick="triggerPrepareDataset()">Prepare SCface Dataset</button></div>`;
       } else {
-        dsHtml = `<div class="banner"><span><strong>SCface dataset is optional.</strong> Results Explorer and Custom Face Lab work without it. To enable SCface live probe inference, download SCface to <code>data/SCface_database</code> (via <code>python preprocess.py --download data</code> or Kaggle) and prepare it with <code>python preprocess.py</code>.</span></div>`;
+        dsHtml = `<div class="banner"><span><strong>SCface dataset is optional.</strong> For live SCface inference, extract the dataset into <code>${esc(ds.raw_path)}</code> and choose Prepare SCface.</span></div>`;
       }
       if (prepJob) {
         dsHtml += `<div class="muted">${esc(prepJob.message || prepJob.error || "")}</div>`;

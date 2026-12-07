@@ -1,0 +1,50 @@
+name: Build FaceMoE apps
+on:
+  workflow_dispatch:
+    inputs:
+      cuda:
+        description: Include Windows and Linux CUDA 12.8 builds
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2022
+            arch: x64
+            extra: cpu
+            name: FaceMoE-windows-x64-cpu
+          - runner: ubuntu-22.04
+            arch: x64
+            extra: cpu
+            name: FaceMoE-linux-x64-cpu
+          - runner: macos-15
+            arch: arm64
+            extra: cpu
+            name: FaceMoE-macos-arm64
+    uses: ./.github/workflows/package.yml
+    with:
+      runner: ${{ matrix.runner }}
+      arch: ${{ matrix.arch }}
+      extra: ${{ matrix.extra }}
+      name: ${{ matrix.name }}
+  cuda:
+    if: inputs.cuda
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2022
+            name: FaceMoE-windows-x64-cu128
+          - runner: ubuntu-22.04
+            name: FaceMoE-linux-x64-cu128
+    uses: ./.github/workflows/package.yml
+    with:
+      runner: ${{ matrix.runner }}
+      arch: x64
+      extra: cu128
+      name: ${{ matrix.name }}

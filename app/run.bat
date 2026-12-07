@@ -7,7 +7,7 @@ set "PATH=%USERPROFILE%\.local\bin;%USERPROFILE%\.cargo\bin;%PATH%"
 where uv >nul 2>&1
 if errorlevel 1 (
     echo Installing uv ^(no administrator rights required^)...
-    powershell -NoProfile -ExecutionPolicy ByPass -Command "irm https://astral.sh/uv/install.ps1 | iex"
+    powershell -NoProfile -ExecutionPolicy ByPass -Command "irm https://astral.sh/uv/0.13.5/install.ps1 | iex"
     if errorlevel 1 (
         echo Failed to install uv. Please install it from https://docs.astral.sh/uv/ and rerun.
         pause
@@ -28,14 +28,11 @@ if defined FACEMOE_EXTRA (
     )
 )
 
-echo Using uv environment extra: %EXTRA% ^(Windows^)
+echo FaceMoE runtime: %EXTRA%
 uv python install 3.12
 if errorlevel 1 goto :fail
 
-uv sync --locked --extra %EXTRA%
-if errorlevel 1 goto :fail
-
-uv run --locked --extra %EXTRA% python app/server.py %*
+uv run --locked --extra "%EXTRA%" python app/server.py %*
 if errorlevel 1 goto :fail
 
 popd

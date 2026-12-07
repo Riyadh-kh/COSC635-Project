@@ -1,4 +1,4 @@
-"""Shared protocol, I/O and checkpoint rules for the four entry points."""
+"""Shared protocol, I/O and checkpoint rules."""
 
 import csv
 import gc
@@ -140,14 +140,41 @@ def seed_everything(seed):
     torch.use_deterministic_algorithms(True)
 
 
-def device_from(value="auto"):
+def device_from(value="auto", *, allow_mps=False):
     import torch
-    device = torch.device("cuda:0" if value == "auto" and torch.cuda.is_available() else "cpu" if value == "auto" else value)
-    if device.type not in ("cpu", "cuda"):
-        raise ValueError("Use cpu, cuda:0 or auto")
+    # Training/evaluation keep their existing auto policy; inference can opt in.
+    if value == "auto":
+        value = "cuda:0" if torch.cuda.is_available() else "mps" if allow_mps and torch.backends.mps.is_available() else "cpu"
+    device = torch.device(value)
+    if device.type not in (("cpu", "cuda", "mps") if allow_mps else ("cpu", "cuda")):
+        raise ValueError("Use cpu, cuda:N, auto" + (" or mps" if allow_mps else ""))
     if device.type == "cuda" and not torch.cuda.is_available():
-        raise RuntimeError("CUDA is unavailable; CPU inference works with the cpu extra")
+        raise RuntimeError("GPU unavailable. Check the installed runtime and driver, or use cpu.")
+    if device.type == "mps" and not torch.backends.mps.is_available():
+        raise RuntimeError("Apple MPS is unavailable on this system; select cpu.")
+    if device.type == "cuda" and device.index is not None and device.index >= torch.cuda.device_count():
+        raise ValueError(f"GPU index {device.index} does not exist")
     return device
+
+
+def system_memory():
+    """Current physical RAM; psutil is a runtime dependency on all OSes."""
+    import psutil
+    memory = psutil.virtual_memory()
+    return {"total_gib": memory.total / 2**30, "available_gib": memory.available / 2**30}
+
+
+def device_backend(device):
+    import torch
+    return ("rocm" if torch.version.hip else "cuda") if device.type == "cuda" else device.type
+
+
+def synchronize_device(device):
+    import torch
+    if device.type == "cuda":
+        torch.cuda.synchronize(device)
+    elif device.type == "mps":
+        torch.mps.synchronize()
 
 
 def environment(device=None):
@@ -162,7 +189,10 @@ def environment(device=None):
     try:
         result["ram_gib"] = round(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30, 2)
     except (AttributeError, ValueError, OSError):
-        pass
+        try:
+            result["ram_gib"] = round(system_memory()["total_gib"], 2)
+        except ImportError:
+            pass
     for package in ("torch", "torchvision", "numpy", "pillow"):
         try:
             result[package] = importlib.metadata.version(package)
@@ -171,6 +201,8 @@ def environment(device=None):
     if "torch" in sys.modules:
         import torch
         result["cuda_build"] = torch.version.cuda
+        if torch.version.hip:
+            result["rocm_build"] = torch.version.hip
         result["torch_threads"] = torch.get_num_threads()
         result["torch_interop_threads"] = torch.get_num_interop_threads()
         result["cuda_allocator_config"] = os.environ.get("PYTORCH_CUDA_ALLOC_CONF", "default")
@@ -178,6 +210,8 @@ def environment(device=None):
             props = torch.cuda.get_device_properties(device)
             result.update(gpu=props.name, gpu_memory_gib=round(props.total_memory / 2**30, 2), compute_capability=[props.major, props.minor])
             try:
+                if torch.version.hip:
+                    raise OSError("ROCm runtime")
                 info = subprocess.run(["nvidia-smi", "--id=" + str(device.index or 0), "--query-gpu=driver_version", "--format=csv,noheader"], capture_output=True, text=True, timeout=3, check=True)
                 result["driver"] = info.stdout.strip().splitlines()[0]
             except (OSError, subprocess.SubprocessError, IndexError):
@@ -196,16 +230,23 @@ def run_script(script, arguments):
     print("Starting " + script + ": " + " ".join(map(str, arguments)), flush=True)
     result = subprocess.run(command, check=False)
     if result.returncode:
-        raise RuntimeError(f"{script} exited with status {result.returncode}. See its diagnostic above; no later jobs were started.")
+        raise RuntimeError(f"{script} exited with status {result.returncode}")
 
 
-def release_device_memory():
+def release_device_memory(device=None):
     """Collect dead Python cycles before returning unused CUDA cache blocks."""
     gc.collect()
     if "torch" in sys.modules:
         import torch
-        if torch.cuda.is_initialized():
-            torch.cuda.empty_cache()
+        try:
+            if torch.cuda.is_initialized():
+                torch.cuda.empty_cache()
+            if device is not None and device.type == "mps" and torch.backends.mps.is_available():
+                torch.mps.empty_cache()
+        except RuntimeError:
+            if device is None:
+                raise
+            # A failed accelerator must not prevent an inference CPU retry.
 
 
 def cuda_memory(device):
@@ -441,13 +482,14 @@ def require_same(actual, expected, description):
         raise ValueError(f"{description} differs; use the original inputs/settings or a fresh output directory")
 
 
-def cli_error(parser, callback):
+def cli_error(parser, callback, *, inference=False):
     try:
         callback()
-    except (OSError, ValueError, RuntimeError, FloatingPointError, KeyError) as exc:
-        if exc.__class__.__name__ == "OutOfMemoryError" or "CUDA out of memory" in str(exc):
+    except (OSError, ValueError, RuntimeError, MemoryError, FloatingPointError, KeyError) as exc:
+        if isinstance(exc, MemoryError) or exc.__class__.__name__ == "OutOfMemoryError" or "out of memory" in str(exc).lower():
             traceback.print_exc()
-            print("CUDA capacity check failed. Keep completed checkpoints. Close other GPU jobs, run train.py --preflight, and see README.md for memory options. No batch-size change or experiment restart was performed automatically.", file=sys.stderr)
+            print("Inference ran out of RAM or GPU memory. Close other applications, use --batch-size 1, or select --device cpu if sufficient RAM is available." if inference else "CUDA memory exhausted. Close other GPU jobs and run train.py --preflight before resuming.", file=sys.stderr)
         parser.exit(1, f"Error: {exc}\n")
     except ImportError as exc:
-        parser.exit(1, f"Missing dependency: {exc}. Install the documented uv cpu/cu128 environment.\n")
+        hint = "Install the CPU/CUDA runtime from README.md (including psutil)." if inference else "Install the documented uv cpu/cu128 environment."
+        parser.exit(1, f"Missing dependency: {exc}. {hint}\n")

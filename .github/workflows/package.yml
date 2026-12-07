@@ -1,0 +1,73 @@
+name: Package FaceMoE
+on:
+  workflow_call:
+    inputs:
+      runner:
+        type: string
+        required: true
+      arch:
+        type: string
+        required: true
+      extra:
+        type: string
+        required: true
+      name:
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 90
+    env:
+      FACEMOE_EXTRA: ${{ inputs.extra }}
+      FACEMOE_ARTIFACT: ${{ inputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: ${{ inputs.arch }}
+      - name: Install uv
+        run: python -m pip install --no-cache-dir uv==0.13.5
+      - name: Install locked dependencies
+        shell: bash
+        run: uv sync --locked --no-cache --extra "$FACEMOE_EXTRA" --group build
+      - name: Check runtime and tests
+        shell: bash
+        run: |
+          uv run --no-sync python -c 'import os, torch; print(torch.__version__); assert (torch.version.cuda == "12.8") if os.environ["FACEMOE_EXTRA"] == "cu128" else (torch.version.cuda is None)'
+          uv run --no-sync python -m unittest discover -s tests -v
+      - name: Build
+        run: uv run --no-sync python -m PyInstaller --clean --noconfirm inference.spec
+      - name: Self-test and archive (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ./dist/FaceMoE/FaceMoE.exe --self-test --device cpu
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Push-Location dist
+          python -m zipfile -c "$env:FACEMOE_ARTIFACT.zip" FaceMoE
+          Pop-Location
+      - name: Self-test and archive (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          ./dist/FaceMoE/FaceMoE --self-test --device cpu
+          tar -czf "dist/$FACEMOE_ARTIFACT.tar.gz" -C dist FaceMoE
+      - name: Archive and self-test (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent dist/FaceMoE.app "dist/$FACEMOE_ARTIFACT.zip"
+          ditto -x -k "dist/$FACEMOE_ARTIFACT.zip" "$RUNNER_TEMP/facemoe-test"
+          codesign --verify --deep --strict "$RUNNER_TEMP/facemoe-test/FaceMoE.app"
+          "$RUNNER_TEMP/facemoe-test/FaceMoE.app/Contents/MacOS/FaceMoE" --self-test --device cpu
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.name }}
+          path: |
+            dist/*.zip
+            dist/*.tar.gz
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error

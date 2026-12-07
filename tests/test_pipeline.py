@@ -208,7 +208,7 @@ class MemoryTests(unittest.TestCase):
         self.assertEqual(args[-1], "2")
         self.assertNotIn("shell", execute.call_args.kwargs)
         with patch("common.subprocess.run", return_value=SimpleNamespace(returncode=1)), contextlib.redirect_stdout(io.StringIO()):
-            with self.assertRaisesRegex(RuntimeError, "no later jobs"):
+            with self.assertRaisesRegex(RuntimeError, "exited with status 1"):
                 common.run_script("train.py", ["--preflight"])
 
     def test_oom_keeps_traceback_and_recovery_hint(self):
@@ -285,7 +285,7 @@ class MetricsTests(unittest.TestCase):
             with patch("urllib.request.urlopen", return_value=Response(b"complete")), contextlib.redirect_stdout(io.StringIO()):
                 preprocess.download_file("https://example.invalid/model", path, hashlib.sha256(b"complete").hexdigest())
             self.assertEqual(path.read_bytes(), b"complete")
-            with self.assertRaisesRegex(ValueError, "wrong SHA"):
+            with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
                 preprocess.download_file("https://example.invalid/model", path, "wrong")
 
 
@@ -556,6 +556,162 @@ class TorchTests(PreparedFixture):
         self.assertEqual(selected["metadata"]["epoch"], 1)  # All synthetic faces are identical: earliest Rank-1 tie.
         self.assertEqual(selected["metadata"]["validation"], config["validation"])
 
+
+
+
+
+class DesktopTests(unittest.TestCase):
+    """Inference settings and error handling."""
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.gallery = self.root / "gallery"
+        self.gallery.mkdir()
+        self.probe = self.root / "probe.png"
+        Image.new("RGB", (120, 120), "white").save(self.probe)
+        for sid in ("002", "001"):
+            Image.new("RGB", (120, 120), "white").save(self.gallery / f"{sid}_face.png")
+        self.checkpoint = self.root / "model.pt"
+        self.checkpoint.write_bytes(b"synthetic checkpoint, never loaded")
+        self.output = self.root / "result.json"
+
+    @staticmethod
+    def device(name):
+        kind, _, index = str(name).partition(":")
+        return SimpleNamespace(type=kind, index=int(index) if index else None,
+                               __str__=lambda: name)
+
+    def test_input_validation_checks_all_images_before_model_loading(self):
+        import inference
+        Image.new("RGB", (121, 120)).save(self.gallery / "003_bad.png")
+        with patch.object(inference, "load_model") as load:
+            with self.assertRaisesRegex(ValueError, "aligned 120x120"):
+                inference.infer(self.checkpoint, self.probe, None, self.device("cpu"), self.output,
+                                gallery_directory=self.gallery)
+        load.assert_not_called()
+        self.assertFalse(self.output.exists())
+
+    def test_gallery_validation_and_output_protection(self):
+        import inference
+        Image.new("RGB", (120, 120)).save(self.gallery / "001_duplicate.png")
+        with self.assertRaisesRegex(ValueError, "one gallery image per identity"):
+            inference.validate_inputs(self.checkpoint, self.probe, None, "dev", self.gallery)
+        (self.gallery / "001_duplicate.png").unlink()
+        with self.assertRaisesRegex(ValueError, "must not overwrite"):
+            inference.infer(self.checkpoint, self.probe, None, self.device("cpu"), self.checkpoint,
+                            gallery_directory=self.gallery)
+        self.assertEqual(self.checkpoint.read_bytes(), b"synthetic checkpoint, never loaded")
+
+    def test_memory_check_distinguishes_ram_from_gpu_shortage(self):
+        import inference
+        fake_torch = SimpleNamespace(cuda=SimpleNamespace(mem_get_info=lambda d: (2**30, 8*2**30)))
+        with patch.dict("sys.modules", {"torch": fake_torch}), patch.object(inference, "system_memory", return_value={"available_gib": 1., "total_gib": 8.}):
+            with self.assertRaisesRegex(MemoryError, "Insufficient RAM"):
+                inference.check_resources(self.device("cpu"), .5, 1.)
+        with patch.dict("sys.modules", {"torch": fake_torch}), patch.object(inference, "system_memory", return_value={"available_gib": 8., "total_gib": 8.}):
+            with self.assertRaisesRegex(RuntimeError, "Insufficient GPU memory"):
+                inference.check_resources(self.device("cuda:0"), .5, 1.)
+            inference.check_resources(self.device("mps"), .5, 1.)
+
+    def test_device_policy_preserves_training_auto_and_supports_rocm(self):
+        def make_device(name):
+            return self.device(name)
+        fake = SimpleNamespace(device=make_device,
+                cuda=SimpleNamespace(is_available=lambda: False, device_count=lambda: 1),
+                backends=SimpleNamespace(mps=SimpleNamespace(is_available=lambda: True)),
+                version=SimpleNamespace(hip=None))
+        with patch.dict("sys.modules", {"torch": fake}):
+            self.assertEqual(common.device_from().type, "cpu")
+            self.assertEqual(common.device_from(allow_mps=True).type, "mps")
+            with self.assertRaises(ValueError):
+                common.device_from("mps")
+            fake.cuda.is_available = lambda: True
+            fake.version.hip = "synthetic-rocm"
+            self.assertEqual(common.device_backend(common.device_from(allow_mps=True)), "rocm")
+            with self.assertRaises(ValueError):
+                common.device_from("cuda:4")
+
+    def test_automatic_gpu_failure_retries_cpu_but_explicit_gpu_does_not(self):
+        import inference
+        gpu, cpu = self.device("cuda:0"), self.device("cpu")
+        fake = SimpleNamespace(device=lambda name: cpu)
+        with patch.dict("sys.modules", {"torch": fake}), patch.object(inference, "device_from", return_value=gpu), patch.object(inference, "release_device_memory"), patch.object(inference, "infer", side_effect=[RuntimeError("synthetic GPU failure"), {"runtime": {"backend": "cpu"}}]) as infer:
+            result = inference.run_inference(self.checkpoint, self.probe, None, "auto", self.output, status=lambda x: None)
+            self.assertEqual(infer.call_count, 2)
+            self.assertIs(infer.call_args.args[3], cpu)
+            self.assertIn("synthetic GPU failure", result["runtime"]["fallback_warning"])
+            self.assertIn("fallback_warning", common.read_json(self.output)["runtime"])
+        with patch.dict("sys.modules", {"torch": fake}), patch.object(inference, "device_from", return_value=gpu), patch.object(inference, "infer", side_effect=RuntimeError("synthetic GPU failure")) as infer:
+            with self.assertRaises(RuntimeError):
+                inference.run_inference(self.checkpoint, self.probe, None, "cuda:0", self.output)
+            self.assertEqual(infer.call_count, 1)
+
+    def test_ram_failure_does_not_retry_another_device(self):
+        import inference
+        with patch.dict("sys.modules", {"torch": SimpleNamespace()}), patch.object(inference, "device_from", return_value=self.device("cuda:0")), patch.object(inference, "infer", side_effect=MemoryError("Insufficient RAM")) as infer:
+            with self.assertRaises(MemoryError):
+                inference.run_inference(self.checkpoint, self.probe, None, "auto", self.output)
+            self.assertEqual(infer.call_count, 1)
+
+    def test_cpu_pipeline_preserves_ties_batches_and_runtime_record(self):
+        import inference
+        model = SimpleNamespace(requires_grad_=lambda value: None)
+        observed = []
+        def extract(model, root, rows, device, batch_size, before_batch):
+            before_batch()
+            observed.append((len(rows), batch_size))
+            return np.tile(np.array([[1., 0.]], dtype=np.float32), (len(rows), 1))
+        with patch.object(inference, "model_weight_gib", return_value=1.73), patch.object(inference, "check_resources", return_value={"available_gib": 8., "total_gib": 8.}), patch.object(inference, "seed_everything"), patch.object(inference, "load_model", return_value=(model, {})), patch.object(inference, "extract", side_effect=extract), patch.object(inference, "synchronize_device"), patch.object(inference, "release_device_memory"), patch.object(inference, "device_backend", return_value="cpu"), patch.object(inference, "environment", return_value={"fixture": True}):
+            result = inference.infer(self.checkpoint, self.probe, None, self.device("cpu"), self.output,
+                                     gallery_directory=self.gallery, batch_size=2, status=lambda x: None)
+        self.assertEqual([m["subject_id"] for m in result["matches"]], ["001", "002"])
+        self.assertEqual(observed, [(1, 1), (2, 2), (1, 1)])
+        self.assertEqual(common.read_json(self.output)["runtime"]["precision"], "fp32")
+
+    def test_frozen_paths_use_bundle_resources_and_writable_home(self):
+        import inference
+        with patch.object(inference.sys, "frozen", True, create=True), patch.object(inference.sys, "_MEIPASS", str(self.root / "resources"), create=True), patch.object(Path, "home", return_value=self.root):
+            self.assertEqual(inference.application_directory(), self.root / "resources")
+            self.assertEqual(inference.default_output(), self.root / "FaceMoE/inference.json")
+
+    def test_desktop_cli_memory_error_is_actionable(self):
+        import argparse
+        def fail():
+            raise MemoryError("synthetic RAM exhaustion")
+        output = io.StringIO()
+        with contextlib.redirect_stderr(output), self.assertRaises(SystemExit) as exit:
+            common.cli_error(argparse.ArgumentParser(), fail, inference=True)
+        self.assertEqual(exit.exception.code, 1)
+        self.assertIn("--batch-size 1", output.getvalue())
+        self.assertNotIn("train.py --preflight", output.getvalue())
+
+
+@unittest.skipUnless(TORCH_AVAILABLE, "Install the cpu or cu128 extra for Torch checks")
+class DesktopTorchTests(unittest.TestCase):
+    def test_full_model_weight_floor_uses_meta_without_loading_a_checkpoint(self):
+        import inference
+        self.assertGreaterEqual(inference.model_weight_gib(), 463981776 * 4 / 2**30)
+        self.assertLess(inference.model_weight_gib(), 1.8)
+
+    def test_extraction_guard_runs_before_loading_and_preserves_batch_outputs(self):
+        import torch
+        class Model(torch.nn.Module):
+            def forward(self, images):
+                return images.mean(dim=(1, 2, 3))[:, None].expand(-1, 512) + 2
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            for i in range(3):
+                Image.new("RGB", (120, 120), (i*50, 20, 10)).save(folder / f"{i}.png")
+            rows = [{"path": f"{i}.png"} for i in range(3)]
+            expected = evaluate.extract(Model(), folder, rows, torch.device("cpu"), batch_size=1)
+            actual = evaluate.extract(Model(), folder, rows, torch.device("cpu"), batch_size=2, before_batch=lambda: None)
+            np.testing.assert_allclose(actual, expected, rtol=1e-6, atol=1e-6)
+            with patch.object(common, "image_tensor", side_effect=AssertionError("must not decode images")):
+                def stop():
+                    raise MemoryError("synthetic guard")
+                with self.assertRaisesRegex(MemoryError, "synthetic guard"):
+                    evaluate.extract(Model(), folder, rows, torch.device("cpu"), before_batch=stop)
 
 
 if __name__ == "__main__":

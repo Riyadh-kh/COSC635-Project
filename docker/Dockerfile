@@ -1,6 +1,6 @@
 FROM python:3.12-slim-bookworm
 
-ARG TORCH_EXTRA=cu128
+ARG TORCH_EXTRA=cpu
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
     UV_PYTHON_DOWNLOADS=never \
     PYTHONUNBUFFERED=1 \
@@ -14,4 +14,5 @@ RUN uv sync --locked --extra ${TORCH_EXTRA}
 COPY common.py preprocess.py train.py evaluate.py inference.py ./
 COPY backbones/ backbones/
 COPY configs/ configs/
-CMD ["python", "train.py", "--help"]
+COPY app/ app/
+CMD ["python", "inference.py", "--help"]

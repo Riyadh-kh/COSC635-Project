@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import base64
 import hashlib
+from http.client import HTTPConnection
 import io
 import json
 from pathlib import Path
 import sys
 import tempfile
+from threading import Thread
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -88,6 +91,51 @@ class AppServerTests(unittest.TestCase):
         ids = [c["id"] for c in payload["checkpoints"]]
         self.assertEqual(ids[:3], ["partial_seed_2", "tinyface", "briar"])
         self.assertIn("/releases/latest/download/partial_seed_2_best.pt", payload["checkpoints"][0]["url"])
+
+    def test_http_can_open_and_stop_the_app(self):
+        with gui_server.create_server(port=0, weights_root=self.weights_dir)[0] as server:
+            worker = Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            connection = HTTPConnection("127.0.0.1", server.server_port, timeout=4)
+            try:
+                connection.request("GET", "/")
+                response = connection.getresponse()
+                self.assertEqual(response.status, 200)
+                self.assertIn(b"Stop app", response.read())
+                headers = {"Content-Type": "application/json", "Origin": "https://example.invalid"}
+                connection.request("POST", "/api/stop", "{}", headers)
+                response = connection.getresponse()
+                self.assertEqual(response.status, 403)
+                response.read()
+                headers.pop("Origin")
+                connection.request("POST", "/api/stop", "{}", headers)
+                response = connection.getresponse()
+                self.assertEqual(response.status, 200)
+                self.assertEqual(json.loads(response.read()), {"stopped": True})
+                worker.join(timeout=4)
+                self.assertFalse(worker.is_alive())
+            finally:
+                connection.close()
+                if worker.is_alive():
+                    server.shutdown()
+                    worker.join()
+
+    def test_browser_retries_automatic_accelerator_failure_on_cpu(self):
+        gpu = SimpleNamespace(type="mps")
+        cpu = SimpleNamespace(type="cpu")
+        with patch.object(gui_server, "resolve_torch_device", return_value=gpu), \
+             patch.object(common, "release_device_memory"), \
+             patch.object(self.state, "_ensure_model_locked", side_effect=[(None, gpu), (None, cpu)]) as load:
+            def calculate(model, device):
+                if device is gpu:
+                    raise NotImplementedError("unavailable operator")
+                return "embedding"
+
+            device, result, warning = self.state._run_inference(Path("fake.pt"), "auto", calculate)
+            self.assertIs(device, cpu)
+            self.assertEqual(result, "embedding")
+            self.assertIn("Retried on CPU", warning)
+            self.assertEqual([call.args[1] for call in load.call_args_list], ["auto", "cpu"])
 
     def test_results_explorer_reads_recorded_suite(self):
         status, _, raw = self._get("/api/results?suite=all&split=test")

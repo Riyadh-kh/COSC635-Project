@@ -248,7 +248,7 @@ def preflight(configuration, prepared, checkpoint, output, device, stages, estim
             write_json(output, report)
             raise RuntimeError(f"{stage}: probe completed with less than the configured VRAM headroom. See {output}; close other GPU jobs or use a larger GPU.")
     report["passed"] = not estimate_only
-    report["note"] = "A short measured probe reduces late failures but cannot guarantee the peak for every routed batch. Static estimates are never a fit guarantee."
+    report["note"] = "Peak memory is measured on the preflight batches."
     write_json(output, report)
     return output
 
@@ -406,7 +406,7 @@ def train(stage, configuration, prepared, initialization, results, weights, seed
 
 
 def import_warmup(configuration, prepared, initialization, old_weights, old_results, results, weights, seed, device, baseline):
-    """Reuse only a verified completed warm-up from the two prior releases."""
+    """Import a complete warm-up from a recognized source fingerprint."""
     old_checkpoint = Path(old_weights) / "warmup" / f"seed_{seed}" / "warmup.pt"
     old_folder = Path(old_results) / "runs/warmup" / f"seed_{seed}"
     destination = Path(weights) / "warmup" / f"seed_{seed}"
@@ -421,7 +421,7 @@ def import_warmup(configuration, prepared, initialization, old_weights, old_resu
     require_same(old_run["architecture"], ARCHITECTURE, "Legacy backbone architecture")
     context = old_run["context"]
     if context["source_id"] not in LEGACY_WARMUP_SOURCES:
-        raise ValueError("Warm-up import accepts only the two supplied combined-repository releases; train a fresh warm-up for other source code")
+        raise ValueError("Unsupported warm-up source fingerprint. Train a new warm-up.")
     config = dict(configuration["training"], **configuration["stages"]["warmup"])
     for key, value in config.items():
         if key != "activation_checkpointing":  # Always disabled for frozen Stage 1.
@@ -564,7 +564,7 @@ def run(configuration, prepared, checkpoint, results, weights, device, include_f
     generate_report(results, "dev")
     if evaluate_test:
         return final_suite(results, prepared, device)
-    print(f"All Development selections are complete. Final action: python evaluate.py --final --results {results} --prepared {prepared}", flush=True)
+    print(f"Development selections saved. Run: python evaluate.py --final --results {results} --prepared {prepared}", flush=True)
     return suite_path
 
 
@@ -587,8 +587,8 @@ def main():
     parser.add_argument("--estimate-only", action="store_true", help="With --preflight, print parameter-memory floors without a GPU probe")
     parser.add_argument("--memory-budget-gib", type=float, help="Hypothetical available capacity; --preflight --estimate-only only")
     parser.add_argument("--output", type=Path, help="Preflight report, default results/memory_preflight.json")
-    parser.add_argument("--reuse-warmups", type=Path, help="Previous combined repo's weights root, e.g. weights/primary")
-    parser.add_argument("--warmup-history", type=Path, help="Matching previous results root, e.g. results/primary")
+    parser.add_argument("--reuse-warmups", type=Path, help="Saved legacy warm-up weights directory")
+    parser.add_argument("--warmup-history", type=Path, help="Results directory for the same warm-ups")
     args = parser.parse_args()
 
     def command():
