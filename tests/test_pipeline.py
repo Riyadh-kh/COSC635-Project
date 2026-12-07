@@ -350,7 +350,7 @@ class ReportTests(unittest.TestCase):
                         common.write_csv(root / "runs" / stage / f"seed_{spec['seed']}" / "training.csv", [{"epoch": e, "identity_loss": 1/e, "aux_loss": .44, "world_accuracy_percent": 90+e, "lr_last": .001/e, "dev_rank1_percent": 95+e if stage == "partial" else ""} for e in (1, 2, 3)])
             with patch.object(evaluate, "load_model", side_effect=AssertionError("Reporting must not load weights")), contextlib.redirect_stdout(io.StringIO()):
                 report = evaluate.generate_report(root, "dev")
-            self.assertIn("98.000 ± 1.000", report.read_text())
+            self.assertIn("98.000 ± 1.000", report.read_text(encoding="utf-8"))
             for path in (root / "plots").glob("*.svg"):
                 ET.parse(path)
             self.assertGreater(len(list((root / "plots").glob("*.svg"))), 3)

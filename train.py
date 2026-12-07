@@ -384,7 +384,10 @@ def train(stage, configuration, prepared, initialization, results, weights, seed
                 if epoch+1 == config["epochs"]:
                     require_same(state_fingerprint(model), original_fingerprint, "Stage 1 backbone parameters/buffers")
                 metadata.update(backbone_fingerprint=original_fingerprint, backbone_unchanged=epoch+1 == config["epochs"])
-                compact["backbone_reference"] = {"path": Path(os.path.relpath(backbone_source, weights)).as_posix(), "sha256": file_hash(backbone_source)}
+                compact["backbone_reference"] = {
+                    "path": Path(os.path.relpath(backbone_source, weights.resolve())).as_posix(),
+                    "sha256": file_hash(backbone_source),
+                }
             else:
                 compact["state_dict_backbone"] = model.state_dict()
             if improved or (stage == "warmup" and epoch+1 == config["epochs"]):
